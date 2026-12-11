@@ -78,9 +78,9 @@ function toast(msg, ms = 4200) {
 
 const TIER_RANK = { free: 0, survival: 1, fluency: 2 };
 function userTier() { return state.user ? state.user.tier : "free"; }
-function hasTier(t) { return TIER_RANK[userTier()] >= TIER_RANK[t]; }
+// The whole course is free: every signed-in user has full access.
+function hasTier(t) { return true; }
 
-function fmtNaira(kobo) { return "₦" + (kobo / 100).toLocaleString("en-NG"); }
 
 function setActiveNav() {
   const route = location.hash.split("?")[0] || "#/";
@@ -109,12 +109,8 @@ function renderHeaderActions() {
 
 /* ---------------- shared bits ---------------- */
 function gateCard(need, what) {
-  const label = need === "fluency" ? "Igbo Fluency Kit" : "Survival Igbo";
-  const price = need === "fluency" ? "₦2,000 one time" : "₦500 one time";
-  return `<div class="alert alert-gate">
-    <strong>${esc(what)}</strong> is part of the ${esc(label)}.
-    <div class="mt-16"><a class="btn btn-primary" href="#/pricing">See pricing — ${esc(price)}</a></div>
-  </div>`;
+  return `<div class="alert alert-gate"><strong>${esc(what)}</strong> is free. Create a free account to open it.
+    <div class="mt-16"><a class="btn btn-primary" href="#/account?mode=register">Create free account</a></div></div>`;
 }
 
 function progressStats() {
@@ -143,14 +139,13 @@ function pageHome() {
   return `
   <section class="hero">
     <div class="wrap">
-      <span class="pill">Free foundation course</span>
+      <span class="pill">100% free course</span>
       <h1>Speak Igbo.<br>Connect with home.</h1>
       <p class="lead">Igbo is a tonal language — the pitch of your voice is part of every word.
       Learn the tones, the 36-letter alphabet and the dotted letters ị ọ ụ ṅ, then move on to
       survival Igbo you can use with family from day one.</p>
       <div class="cta-row">
-        <a class="btn btn-gold" href="#/learn">Start the free foundation</a>
-        <a class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,.5);background:transparent" href="#/pricing">See pricing</a>
+        <a class="btn btn-gold" href="#/learn">Start learning free</a>
       </div>
       <div class="igbo-flash">
         <span><small>Hello</small>Ndeewo</span>
@@ -212,148 +207,23 @@ function pageHome() {
 
   <section class="section">
     <div class="section-head">
-      <div class="eyebrow">Pricing</div>
-      <h2>Start free. Upgrade once, if you want.</h2>
-      <p>No subscriptions. One-time payments in naira. International cards accepted.</p>
-    </div>
-    <div class="grid grid-3">
-      <div class="card tier-card">
-        <span class="badge">Free</span>
-        <div class="tier-price">₦0</div>
-        <p class="muted">Igbo Foundation</p>
-        <ul class="tier-list">
-          <li>The three tones, taught properly</li>
-          <li>The 36-letter alphabet</li>
-          <li>The dotted letters ị ọ ụ ṅ</li>
-          <li>Your first 13 words</li>
-          <li>2 quizzes + preview flashcards</li>
-        </ul>
-        <a class="btn btn-outline btn-block" href="#/learn">Start free</a>
-      </div>
-      <div class="card tier-card">
-        <span class="badge gold">Survival</span>
-        <div class="tier-price">₦500 <small>one time</small></div>
-        <p class="muted">Survival Igbo</p>
-        <ul class="tier-list">
-          <li>Everything in the foundation</li>
-          <li>Greetings &amp; introductions</li>
-          <li>Numbers, time &amp; money</li>
-          <li>Family, food, market, daily life</li>
-          <li>6 modules + quizzes + full flashcard deck</li>
-        </ul>
-        <a class="btn btn-outline btn-block" href="#/pricing">Get Survival Igbo</a>
-      </div>
-      <div class="card tier-card featured">
-        <span class="tier-badge">Most complete</span>
-        <span class="badge gold">Fluency</span>
-        <div class="tier-price">₦2,000 <small>one time</small></div>
-        <p class="muted">Igbo Fluency Kit</p>
-        <ul class="tier-list">
-          <li>Everything in Survival Igbo</li>
-          <li>Spaced-repetition flashcards (SRS)</li>
-          <li>Writing practice with letter pad</li>
-          <li>6 dialogue practice scenes</li>
-          <li>12 proverbs (ilu) with meanings</li>
-          <li>Certificate of completion</li>
-        </ul>
-        <a class="btn btn-primary btn-block" href="#/pricing">Get the Fluency Kit</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
       <div class="eyebrow">Questions</div>
       <h2>Before you start</h2>
     </div>
     <div class="faq">
       <details><summary>Is the free course really free?</summary>
-        <p>Yes. The Igbo Foundation teaches the tones, the full alphabet, the dotted letters and your first words — no card needed, no trial timer. It stays free.</p></details>
+        <p>Yes. Every part of the course, including the Fluency Kit and the certificate, is free. No card needed, no trial timer.</p></details>
       <details><summary>I understand some Igbo but cannot speak it. Is this for me?</summary>
         <p>That is exactly who the Fluency Kit is for. Many heritage learners understand more than they can say — the flashcards, dialogues and writing practice are built to turn passive understanding into active speaking and writing.</p></details>
       <details><summary>Can my children use it?</summary>
         <p>Yes. Parents learn alongside their children in most families who use this course. The vocabulary modules (family, food, market) are the first words children pick up.</p></details>
-      <details><summary>Do you accept cards from abroad?</summary>
-        <p>Yes. Visa, Mastercard and Verve cards issued anywhere in the world are accepted. Your bank converts the charge to your local currency; you pay in naira.</p></details>
       <details><summary>How long does access last?</summary>
-        <p>Forever. Both paid tiers are one-time purchases with no subscription and no renewal. Your progress is saved to your account.</p></details>
+        <p>Forever. There is no subscription and no renewal. Your progress is saved to your account.</p></details>
     </div>
   </section>`;
 }
 
-function pagePricing() {
-  const owned = (t) => hasTier(t);
-  const buyBtn = (tier, label, cls) => {
-    if (owned(tier)) return `<button class="btn ${cls} btn-block" disabled>You own this</button>`;
-    return `<button class="btn ${cls} btn-block" data-buy="${tier}">${label}</button>`;
-  };
-  return `
-  <section class="section">
-    <div class="section-head">
-      <div class="eyebrow">Pricing</div>
-      <h2>Three tiers. One-time payments.</h2>
-      <p>Prices are in naira and include everything — no subscription, no hidden fees.
-      International cards (Visa, Mastercard, Verve) are accepted; your bank handles the currency conversion.</p>
-    </div>
-    <div class="grid grid-3">
-      <div class="card tier-card">
-        <span class="badge">Tier 1</span>
-        <div class="tier-price">₦0</div>
-        <p class="muted">Free Foundation</p>
-        <ul class="tier-list">
-          <li>Igbo tones (high, low, downstep)</li>
-          <li>The famous akwa minimal set: cry / egg / cloth / bed</li>
-          <li>36-letter alphabet + 9 digraphs</li>
-          <li>Dotted letters ị ọ ụ ṅ</li>
-          <li>Vowel harmony explained simply</li>
-          <li>13 first words</li>
-          <li>2 quizzes</li>
-          <li>Preview flashcards (letters &amp; tones)</li>
-        </ul>
-        <a class="btn btn-outline btn-block" href="#/learn">Start free</a>
-      </div>
-      <div class="card tier-card">
-        <span class="badge gold">Tier 2</span>
-        <div class="tier-price">₦500 <small>one time</small></div>
-        <p class="muted">Survival Igbo</p>
-        <ul class="tier-list">
-          <li>Everything in Free Foundation</li>
-          <li>Greetings &amp; introductions</li>
-          <li>Numbers, time &amp; money</li>
-          <li>Family &amp; people</li>
-          <li>Food &amp; drink</li>
-          <li>Market &amp; bargaining</li>
-          <li>Daily life &amp; getting around</li>
-          <li>6 quizzes + full flashcard deck (SRS)</li>
-        </ul>
-        ${buyBtn("survival", "Buy Survival Igbo — ₦500", "btn-outline")}
-        <p class="price-note mt-8">One-time payment. Yours forever.</p>
-      </div>
-      <div class="card tier-card featured">
-        <span class="tier-badge">Most complete</span>
-        <span class="badge gold">Tier 3</span>
-        <div class="tier-price">₦2,000 <small>one time</small></div>
-        <p class="muted">Igbo Fluency Kit</p>
-        <ul class="tier-list">
-          <li>Everything in Survival Igbo</li>
-          <li>Spaced-repetition flashcards, full deck</li>
-          <li>Writing practice with dotted-letter pad</li>
-          <li>6 dialogue scenes (meeting, market, family, table, directions, elders)</li>
-          <li>12 proverbs (ilu) with meanings</li>
-          <li>Certificate of completion (PDF)</li>
-        </ul>
-        ${buyBtn("fluency", "Buy the Fluency Kit — ₦2,000", "btn-primary")}
-        <p class="price-note mt-8">One-time payment. Yours forever.</p>
-      </div>
-    </div>
-    <div class="alert alert-info mt-24">
-      <strong>Paying from abroad?</strong> Paystack accepts Visa, Mastercard and Verve cards issued in any
-      country, plus American Express. The charge is taken in naira and your bank converts it at its own
-      exchange rate. If a payment ever fails to complete, your account is checked and repaired automatically
-      when you next sign in — you will never lose access you paid for.
-    </div>
-  </section>`;
-}
+function pagePricing() { return pageHome(); }
 
 async function pageLearn() {
   if (!state.content) await loadContent();
@@ -381,7 +251,7 @@ async function pageLearn() {
 function lessonListHTML(locked) {
   const groups = [
     { tier: "free", label: "Igbo Foundation — free" },
-    { tier: "survival", label: "Survival Igbo — ₦500" },
+    { tier: "survival", label: "Survival Igbo" },
   ];
   let html = "";
   for (const grp of groups) {
@@ -436,7 +306,7 @@ async function pageLesson(id) {
         ? `<span class="btn btn-outline" disabled>Completed ✓</span>`
         : `<button class="btn btn-primary" id="mark-done" data-lesson="${id}">Mark lesson complete</button>`}
       ${next && hasTier(next.tier) ? `<a class="btn btn-outline" href="#/lesson/${next.id}">Next: ${esc(next.title)} →</a>` : ""}
-      ${next && !hasTier(next.tier) ? `<a class="btn btn-gold" href="#/pricing">Next lesson needs ${next.tier === "survival" ? "Survival Igbo" : "the Fluency Kit"} →</a>` : ""}
+      ${next && !hasTier(next.tier) ? `<a class="btn btn-gold" href="#/learn">Back to lessons</a>` : ""}
     </div></div></section>`;
   return html;
 }
@@ -670,7 +540,7 @@ async function pageCertificate() {
       <div class="alert alert-warn">${esc(d.reason || "Not eligible yet.")}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <a class="btn btn-primary" href="#/learn">Go to lessons</a>
-        ${hasTier("fluency") ? "" : `<a class="btn btn-gold" href="#/pricing">Get the Fluency Kit</a>`}
+        
       </div></section>`;
   }
   return `<section class="section">
@@ -698,16 +568,12 @@ function pageAccount() {
         <div class="card">
           <h3>Your plan</h3>
           <p><span class="badge ${state.user.tier === "free" ? "" : "gold"}">${esc(state.user.tier_name)}</span></p>
-          ${state.user.tier === "free"
-            ? `<p class="muted">You are on the free foundation. Upgrade once to keep learning.</p>
-               <a class="btn btn-primary" href="#/pricing">See pricing</a>`
-            : `<p class="muted">Full access active. Thank you for learning with us.</p>
-               <a class="btn btn-outline" href="#/learn">Continue learning</a>`}
+          <p class="muted">Full access active. Thank you for learning with us.</p>
+          <a class="btn btn-outline" href="#/learn">Continue learning</a>
         </div>
         <div class="card">
           <h3>Your progress</h3>
           ${s ? progressBarHTML() : `<p class="muted">Start a lesson to see your progress.</p>`}
-          <div class="mt-16"><button class="btn btn-ghost" id="check-payments">Check for a payment I just made</button></div>
         </div>
       </div>
       <div class="mt-24"><button class="btn btn-ghost" id="logout-btn2">Sign out</button></div>
@@ -718,8 +584,8 @@ function pageAccount() {
     <div class="form-card card">
       <h1 style="font-size:1.6rem">${isReg ? "Create your free account" : "Sign in"}</h1>
       <p class="muted">${isReg
-        ? "One account, free forever for the foundation course. Your progress is saved automatically."
-        : "Welcome back. Your progress and purchases are waiting."}</p>
+        ? "One account, free forever. Your progress is saved automatically."
+        : "Welcome back. Your progress is waiting."}</p>
       <div class="form-error" id="auth-error" hidden></div>
       <form id="auth-form">
         ${isReg ? `<div class="field"><label for="f-name">Your name</label>
@@ -737,45 +603,6 @@ function pageAccount() {
   </section>`;
 }
 
-function pagePaymentComplete() {
-  const ref = new URLSearchParams(location.hash.split("?")[1] || "").get("reference");
-  if (!state.user) {
-    return `<section class="section"><div class="alert alert-gate"><strong>Sign in to confirm your payment.</strong>
-      <div class="mt-16"><a class="btn btn-primary" href="#/account">Sign in</a></div></div></section>`;
-  }
-  return `<section class="section">
-    <div class="card center" style="max-width:560px;margin:0 auto">
-      <h2>Confirming your payment…</h2>
-      <p class="muted" id="pay-status">One moment please.</p>
-    </div>
-  </section>`;
-}
-
-async function confirmPayment() {
-  const ref = new URLSearchParams(location.hash.split("?")[1] || "").get("reference");
-  const statusEl = document.getElementById("pay-status");
-  if (!ref) { statusEl.textContent = "No payment reference found."; return; }
-  const res = await api("/api/paystack/verify?reference=" + encodeURIComponent(ref));
-  const d = res.data || {};
-  if (d.status === "success") {
-    saveSession(token(), d.user);
-    await refreshProgress();
-    statusEl.innerHTML = `<strong style="color:var(--green-dark)">Payment confirmed — thank you!</strong><br>
-      Your access is active. <a class="btn btn-primary mt-16" href="#/learn">Start learning</a>`;
-    toast("Payment confirmed. Your course is unlocked.");
-  } else if (d.status === "pending") {
-    statusEl.innerHTML = `We are still confirming your payment with the bank.<br>
-      You can safely close this page — your account is checked automatically every time you sign in,
-      and access appears the moment the payment clears.
-      <div class="mt-16"><a class="btn btn-outline" href="#/account">Go to my account</a></div>`;
-  } else {
-    statusEl.innerHTML = `We could not confirm this payment (${esc(d.error || "please contact us")}).<br>
-      If money left your account, email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>
-      with your reference: <code>${esc(ref)}</code> and we will fix it manually.
-      <div class="mt-16"><a class="btn btn-outline" href="#/account">Go to my account</a></div>`;
-  }
-}
-
 /* ---------------- legal ---------------- */
 function pageTerms() {
   return `<section class="section legal"><div class="legal-card">
@@ -787,24 +614,15 @@ function pageTerms() {
     <p>You are responsible for keeping your password private and for what happens under your account. Please tell us straight away if you think someone else has used your account.</p>
     <h2>3. The free course</h2>
     <p>The Igbo Foundation course is free to use. It teaches the tones, the alphabet, the dotted letters and your first words. We may improve or add to it over time.</p>
-    <h2>4. Paid courses and payments</h2>
-    <ul>
-      <li>Survival Igbo costs ₦500 and the Igbo Fluency Kit costs ₦2,000. Both are one-time payments.</li>
-      <li>There is no subscription. You pay once and keep access.</li>
-      <li>Payments are processed by Paystack. We never see or store your full card details.</li>
-      <li>International cards (Visa, Mastercard, Verve, and American Express where offered) are accepted. Your bank converts the charge to your own currency at its own rate.</li>
-    </ul>
-    <h2>5. If a payment goes wrong</h2>
-    <p>If your bank takes the money but your access does not appear, email us at <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a> with the reference from your payment page. We check every payment record and will restore your access. We will never ask you for your card number or PIN.</p>
-    <h2>6. Refunds</h2>
-    <p>If something is genuinely wrong with what you bought — for example access fails to activate after payment — we will refund you or fix it, your choice. Because the course content is available immediately after purchase, we cannot offer “changed my mind” refunds, but we will always help if something breaks.</p>
-    <h2>7. Using the content fairly</h2>
+    <h2>4. Free for everyone</h2>
+    <p>Every part of the course (the Foundation, Survival Igbo and the Fluency Kit) is free. We do not take payments or collect card details.</p>
+    <h2>5. Using the content fairly</h2>
     <p>The lessons, quizzes, flashcards, dialogues, proverbs and certificate are for your personal learning. Please do not copy and resell them. Sharing what you learn — and encouraging others to learn Igbo — is always welcome.</p>
-    <h2>8. The certificate</h2>
+    <h2>6. The certificate</h2>
     <p>The certificate is issued when you complete every lesson and pass every quiz in the Igbo Fluency Kit. It records your achievement in this course. It is not a school, university or government qualification.</p>
-    <h2>9. Changes</h2>
+    <h2>7. Changes</h2>
     <p>We may update these terms as the service grows. If we make an important change, we will post the new version here with a new date.</p>
-    <h2>10. Contact</h2>
+    <h2>8. Contact</h2>
     <p>Questions about these terms? Email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>.</p>
   </div></section>`;
 }
@@ -817,14 +635,13 @@ function pagePrivacy() {
     <ul>
       <li><strong>Your account details:</strong> the name and email address you give us when you sign up.</li>
       <li><strong>Your learning progress:</strong> which lessons and quizzes you have completed, and your flashcard review history.</li>
-      <li><strong>Payment records:</strong> when you buy a course, our payment provider (Paystack) records the transaction. We keep a record of the amount, date and a reference number — not your card details.</li>
     </ul>
     <h2>Why we collect it</h2>
     <ul>
       <li>To create and protect your account.</li>
       <li>To save your progress so you can continue where you left off.</li>
-      <li>To unlock the course you paid for, and to fix any payment that fails to go through.</li>
-      <li>To send you important emails about your account or your purchases (for example a receipt, or your certificate).</li>
+      <li>To keep your account and progress working properly.</li>
+      <li>To send you important emails about your account (for example your certificate).</li>
     </ul>
     <h2>What we do not do</h2>
     <ul>
@@ -833,11 +650,11 @@ function pagePrivacy() {
       <li>We do not send you marketing emails unless you ask for them.</li>
     </ul>
     <h2>Who else sees your data</h2>
-    <p>We use a small number of trusted services to run the site: a payment processor (Paystack) to take payments, an email service (Brevo) to send account emails, and a hosting provider to keep the site online. They only see what they need to do their job.</p>
+    <p>We use a small number of trusted services to run the site: an email service (Brevo) to send account emails, and a hosting provider to keep the site online. They only see what they need to do their job.</p>
     <h2>Cookies</h2>
     <p>We use your browser's local storage to keep you signed in and to remember your progress. We do not use advertising cookies.</p>
     <h2>How long we keep it</h2>
-    <p>We keep your account and progress for as long as your account is open. Payment records are kept for as long as the law requires. You can ask us to delete your account at any time by emailing us.</p>
+    <p>We keep your account and progress for as long as your account is open. You can ask us to delete your account at any time by emailing us.</p>
     <h2>Your choices</h2>
     <p>You can ask us what information we hold about you, correct it, or delete your account. Email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a> and we will take care of it.</p>
     <h2>Children</h2>
@@ -858,61 +675,6 @@ async function refreshProgress() {
   if (res.ok) state.progress = res.data;
 }
 
-/* ---------------- payment ---------------- */
-let paystackConfig = null;
-async function getPaystackKey() {
-  if (paystackConfig) return paystackConfig.paystack_public_key;
-  const res = await api("/api/config");
-  paystackConfig = res.data;
-  return paystackConfig.paystack_public_key;
-}
-
-async function buy(tier) {
-  if (!state.user) { location.hash = "#/account?mode=register"; toast("Create your free account first, then choose your course."); return; }
-  if (hasTier(tier)) { toast("You already own this course."); return; }
-  const key = await getPaystackKey();
-  if (!key) { toast("Payments are being set up. Please check back soon."); return; }
-  let init;
-  try {
-    const res = await api("/api/paystack/initialize", { method: "POST", body: { tier } });
-    init = res.data;
-    if (!res.ok) { toast(init.error || "We could not start the payment. Please try again."); return; }
-  } catch (e) { toast("We could not reach the payment provider. Please try again."); return; }
-  if (typeof PaystackPop === "undefined") { toast("Payment window could not load. Please refresh and try again."); return; }
-  const amounts = { survival: 50000, fluency: 200000 };
-  const handler = PaystackPop.setup({
-    key,
-    email: state.user.email,
-    amount: amounts[tier],
-    currency: "NGN",
-    ref: init.reference,
-    metadata: { tier },
-    callback: function (response) {
-      location.hash = "#/payment-complete?reference=" + encodeURIComponent(response.reference);
-    },
-    onClose: function () {
-      toast("Payment window closed. If you completed the payment, sign in again and your access appears automatically.");
-      location.hash = "#/account";
-    },
-  });
-  handler.openIframe();
-}
-
-async function checkPayments() {
-  const btn = document.getElementById("check-payments");
-  if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Checking…`; }
-  const res = await api("/api/paystack/reconcile");
-  const d = res.data || {};
-  if (res.ok && d.user) {
-    saveSession(token(), d.user);
-    await refreshProgress();
-    toast(d.user.tier !== "free" ? "Your account is up to date." : "No new payments found yet — if you just paid, give it a minute and check again.");
-  } else {
-    toast("We could not check right now. Please try again in a minute.");
-  }
-  if (btn) { btn.disabled = false; btn.textContent = "Check for a payment I just made"; }
-}
-
 /* ---------------- router ---------------- */
 async function render() {
   const hash = location.hash || "#/";
@@ -922,7 +684,6 @@ async function render() {
   let html = "";
   try {
     if (!parts.length) html = pageHome();
-    else if (parts[0] === "pricing") html = pagePricing();
     else if (parts[0] === "learn") html = await pageLearn();
     else if (parts[0] === "lesson") html = await pageLesson(parts[1]);
     else if (parts[0] === "quiz") html = await pageQuiz(parts[1]);
@@ -932,7 +693,6 @@ async function render() {
     else if (parts[0] === "account") html = pageAccount();
     else if (parts[0] === "terms") html = pageTerms();
     else if (parts[0] === "privacy") html = pagePrivacy();
-    else if (parts[0] === "payment-complete") html = pagePaymentComplete();
     else html = `<section class="section"><div class="alert alert-warn">Page not found. <a href="#/">Go home</a></div></section>`;
   } catch (e) {
     console.error(e);
@@ -944,9 +704,6 @@ async function render() {
 }
 
 function afterRender(parts, qs) {
-  // buy buttons
-  document.querySelectorAll("[data-buy]").forEach(b =>
-    b.addEventListener("click", () => buy(b.getAttribute("data-buy"))));
   // mark lesson done
   const md = document.getElementById("mark-done");
   if (md) md.addEventListener("click", async () => {
@@ -1060,8 +817,6 @@ function afterRender(parts, qs) {
     });
   }
   // account extras
-  const cp = document.getElementById("check-payments");
-  if (cp) cp.addEventListener("click", checkPayments);
   const lo = document.getElementById("logout-btn2");
   if (lo) lo.addEventListener("click", logout);
   // certificate download (authenticated fetch -> blob)
@@ -1087,8 +842,6 @@ function afterRender(parts, qs) {
       cd.disabled = false; cd.textContent = "Download certificate (PDF)";
     }
   });
-  // payment complete page
-  if (parts[0] === "payment-complete") confirmPayment();
   // mobile nav
   const toggle = document.getElementById("nav-toggle");
   if (toggle) toggle.addEventListener("click", () => document.getElementById("main-nav").classList.toggle("open"));

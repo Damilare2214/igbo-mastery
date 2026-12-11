@@ -75,6 +75,7 @@ export async function mount(canvas, build, opts = {}) {
   let target = 0, p = 0;
   const readScroll = () => {
     if (mode !== "scroll") return;
+    if (opts.progress) { target = opts.progress(); return; }
     const m = root.scrollHeight - innerHeight;
     target = m > 0 ? Math.min(1, Math.max(0, scrollY / m)) : 0;
   };
@@ -96,10 +97,10 @@ export async function mount(canvas, build, opts = {}) {
     p += (target - p) * (1 - Math.pow(0.0015, dt));
     ptr.x += (ptr.tx - ptr.x) * 0.06; ptr.y += (ptr.ty - ptr.y) * 0.06;
     draw(now / 1000, dt);
-    if (!ready) { ready = true; root.classList.add(mode === "scroll" ? "ready3d" : "ready3d-stage"); }
+    if (!ready) { ready = true; root.classList.add(mode === "scroll" && !opts.progress ? "ready3d" : "ready3d-stage"); }
   }
 
-  if (mode === "ambient") {
+  if (mode === "ambient" || opts.progress) {
     new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
   }
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); cancelAnimationFrame(raf); fail(); });
@@ -109,6 +110,6 @@ export async function mount(canvas, build, opts = {}) {
     if (reduced) { draw(0, 0); } else { last = performance.now(); }
   });
 
-  if (reduced) { draw(0, 0); root.classList.add(mode === "scroll" ? "ready3d" : "ready3d-stage"); }
+  if (reduced) { draw(0, 0); root.classList.add(mode === "scroll" && !opts.progress ? "ready3d" : "ready3d-stage"); }
   raf = requestAnimationFrame(loop);
 }

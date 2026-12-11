@@ -323,12 +323,19 @@ def make_token(user_id):
     return pyjwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
 
+# The whole course is free: every account gets the top tier.
+def _free(user):
+    if user:
+        user["tier"] = "fluency"
+    return user
+
+
 def get_user_by_id(uid):
-    return query_one("SELECT * FROM users WHERE id = ?", (uid,))
+    return _free(query_one("SELECT * FROM users WHERE id = ?", (uid,)))
 
 
 def get_user_by_email(email):
-    return query_one("SELECT * FROM users WHERE email = ?", (email.strip().lower(),))
+    return _free(query_one("SELECT * FROM users WHERE email = ?", (email.strip().lower(),)))
 
 
 def auth_required(f):

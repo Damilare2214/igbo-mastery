@@ -1,55 +1,79 @@
-/* Intro page behaviour: skip for returning learners, reveal on scroll, progress bar, card tilt. */
+/* Intro behaviour. The intro always shows on a plain visit; only deep links (e.g. password-reset
+   emails, which carry a hash) go straight to the app. Scroll effects are driven by one rAF loop. */
 (function () {
   var d = document, r = d.documentElement, b = d.body;
   var app = b.getAttribute("data-app") || "app.html";
-  var tok = b.getAttribute("data-token");
-  var flag = "intro_seen_" + (b.getAttribute("data-site") || "site");
-  var force = /[?&]intro(&|$)/.test(location.search);
+  var h = location.hash;
+  if (h.length > 1 && h !== "#start") { location.replace(app + location.search + h); return; }
 
-  // Returning learners, deep links (e.g. password-reset emails) and installed-app launches go straight to the classroom.
-  try {
-    var seen = localStorage.getItem(flag) || (tok && localStorage.getItem(tok));
-    if (!force && (location.hash.length > 1 || seen)) {
-      location.replace(app + location.search + location.hash);
-      return;
-    }
-  } catch (e) {}
-
+  var calm = matchMedia("(prefers-reduced-motion: reduce)");
   r.classList.add("js");
-  d.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("[data-enter]");
-    if (a) { try { localStorage.setItem(flag, "1"); } catch (x) {} }
+  function sync() { r.classList.toggle("reduced", calm.matches); }
+  sync(); calm.addEventListener("change", sync);
+
+  // Split the scrub paragraph into words (keeps <em> emphasis).
+  d.querySelectorAll(".scrub").forEach(function (el) {
+    (function walk(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (c) {
+        if (c.nodeType === 3) {
+          var frag = d.createDocumentFragment();
+          c.textContent.split(/(\s+)/).forEach(function (t) {
+            if (!t) return;
+            if (/^\s+$/.test(t)) { frag.appendChild(d.createTextNode(" ")); return; }
+            var s = d.createElement("span"); s.className = "w"; s.textContent = t; frag.appendChild(s);
+          });
+          node.replaceChild(frag, c);
+        } else if (c.nodeType === 1) walk(c);
+      });
+    })(el);
   });
 
-  var top = d.querySelector(".top");
-  function onScroll() {
-    var m = r.scrollHeight - innerHeight;
-    r.style.setProperty("--p", m > 0 ? Math.min(1, scrollY / m).toFixed(4) : 0);
-    if (top) top.classList.toggle("solid", scrollY > 40);
-  }
-  addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
+  // Reveal on entry
+  var io = "IntersectionObserver" in window && new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  d.querySelectorAll(".ch, .ln, .fade").forEach(function (el, i) {
+    if (!io) { el.classList.add("in"); return; }
+    io.observe(el);
+  });
+  d.querySelectorAll(".ln > span").forEach(function (s) {
+    var ln = s.parentNode, k = 0, p = ln.previousElementSibling;
+    while (p && p.classList.contains("ln")) { k++; p = p.previousElementSibling; }
+    s.style.setProperty("--i", k);
+  });
 
-  var els = d.querySelectorAll(".rv");
-  if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, { threshold: 0.15, rootMargin: "0px 0px -6% 0px" });
-    els.forEach(function (el) { io.observe(el); });
-  } else { els.forEach(function (el) { el.classList.add("in"); }); }
-
-  // Gentle 3D tilt on cards (fine pointers only, never with reduced motion)
-  var fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
-  var calm = matchMedia("(prefers-reduced-motion: reduce)");
-  if (fine) {
-    d.querySelectorAll(".stage-card").forEach(function (c) {
-      c.addEventListener("pointermove", function (e) {
-        if (calm.matches) return;
-        var q = c.getBoundingClientRect();
-        var x = (e.clientX - q.left) / q.width - 0.5, y = (e.clientY - q.top) / q.height - 0.5;
-        c.style.transform = "rotateY(" + (x * 9).toFixed(2) + "deg) rotateX(" + (-y * 9).toFixed(2) + "deg) translateZ(8px)";
-      });
-      c.addEventListener("pointerleave", function () { c.style.transform = ""; });
+  var reel = [].slice.call(d.querySelectorAll(".reel li"));
+  var scrubs = [].slice.call(d.querySelectorAll(".scrub")).map(function (el) { return { el: el, w: [].slice.call(el.querySelectorAll(".w")) }; });
+  var slides = [].slice.call(d.querySelectorAll("[data-slide]"));
+  var ticking = false;
+  function frame() {
+    ticking = false;
+    var vh = innerHeight, mid = vh * 0.5;
+    if (calm.matches) return;
+    reel.forEach(function (li) {
+      var q = li.getBoundingClientRect(), c = q.top + q.height / 2;
+      var o = 1 - Math.min(1, Math.abs(c - mid) / (vh * 0.34));
+      li.style.setProperty("--o", (0.22 + 0.78 * o).toFixed(3));
+    });
+    scrubs.forEach(function (s) {
+      var q = s.el.getBoundingClientRect();
+      var p = (vh * 0.82 - q.top) / (q.height + vh * 0.2);
+      p = Math.max(0, Math.min(1, p));
+      var n = s.w.length, at = p * (n + 6);
+      s.w.forEach(function (w, i) { w.style.setProperty("--wo", Math.max(0.2, Math.min(1, (at - i) / 5)).toFixed(2)); });
+    });
+    slides.forEach(function (el) {
+      var q = el.parentNode.getBoundingClientRect();
+      var p = (vh - q.top) / (vh + q.height);
+      el.style.transform = "translate3d(" + ((0.5 - p) * parseFloat(el.getAttribute("data-slide"))).toFixed(1) + "vw,0,0)";
     });
   }
+  function req() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  addEventListener("scroll", req, { passive: true });
+  addEventListener("resize", req);
+  calm.addEventListener("change", function () {
+    if (calm.matches) { reel.forEach(function (l) { l.style.removeProperty("--o"); }); scrubs.forEach(function (s) { s.w.forEach(function (w) { w.style.removeProperty("--wo"); }); }); slides.forEach(function (el) { el.style.transform = ""; }); }
+    else req();
+  });
+  frame();
 })();

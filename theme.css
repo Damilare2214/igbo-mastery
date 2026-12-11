@@ -10,3 +10,8 @@ h1,h2,h3{font-family:"Iowan Old Style","Palatino Linotype",Georgia,"Noto Serif",
 .hero::after{background:radial-gradient(circle,rgba(232,170,66,.35) 0 3px,transparent 4px) 0 0/26px 26px;width:340px;height:340px;border-radius:0;opacity:.8}
 .card{border-radius:8px}
 .btn{min-height:44px}
+/* flow: fewer boxes */
+.site-header{border-bottom:0}
+main .section .card,main .section .tone-card{background:transparent;border:0;box-shadow:none;padding:6px 0}
+.faq details{border:0;border-bottom:0;background:transparent}
+.fx-band{margin:40px 0}

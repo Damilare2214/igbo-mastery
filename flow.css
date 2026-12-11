@@ -1,0 +1,20 @@
+/* Scroll behaviour for the app pages: reveal-on-scroll, hero drift, and a pinned 3D band. */
+.fx-rv{opacity:0;transform:translateY(34px);transition:opacity .9s ease,transform .9s cubic-bezier(.19,1,.22,1);transition-delay:calc(var(--fi,0) * 70ms)}
+.fx-rv.in{opacity:1;transform:none}
+.fx-hero>*{transform:translate3d(0,calc(var(--hp,0) * 70px),0);opacity:calc(1 - var(--hp,0) * .85);will-change:transform,opacity}
+
+.fx-band{position:relative;height:280vh;background:var(--fx-bg,#0b0706);color:#f6ede0}
+.fx-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.fx-stage{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;display:block;opacity:0;transition:opacity 1.4s ease;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.ready3d-stage .fx-stage{opacity:1}
+.fx-cap{position:absolute;left:clamp(20px,6vw,88px);bottom:12vh;max-width:30rem;text-shadow:0 1px 24px var(--fx-bg,#0b0706)}
+.fx-cap small{display:block;font:700 .8rem/1 system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;opacity:.7;margin-bottom:1rem}
+.fx-cap h2{font-size:clamp(2.2rem,6vw,5rem);line-height:1;letter-spacing:-.02em;margin:0 0 1rem;color:#fff;font-weight:700}
+.fx-cap p{margin:0;opacity:.78;font-size:1.05rem}
+.no3d .fx-band{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  .fx-rv{opacity:1;transform:none;transition:none}
+  .fx-hero>*{transform:none!important;opacity:1!important}
+  .fx-band{height:90vh}
+}

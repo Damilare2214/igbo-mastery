@@ -1233,16 +1233,14 @@ def quiz_detail(quiz_id):
 
 
 @app.route("/api/quiz/submit", methods=["POST"])
-@auth_required
 def quiz_submit():
+    # No accounts: mark the answers and return the result; progress is kept in the learner's browser.
     data = request.get_json(silent=True) or {}
     quiz_id = (data.get("quiz_id") or "").strip()
     answers = data.get("answers") or []
     quiz = next((q for q in QUIZZES if q["id"] == quiz_id), None)
     if not quiz:
         return jsonify({"error": "Quiz not found."}), 404
-    if tier_rank(quiz["tier"]) > tier_rank(g.user["tier"]):
-        return jsonify({"error": "This quiz is part of a paid tier.", "need": quiz["tier"]}), 403
     score = 0
     review = []
     for i, q in enumerate(quiz["questions"]):
@@ -1253,8 +1251,6 @@ def quiz_submit():
         review.append({"q": q["q"], "given": given, "answer": q["answer"],
                        "correct": correct, "explain": q["explain"]})
     total = len(quiz["questions"])
-    execute("INSERT INTO quiz_results(user_id, quiz_id, score, total, created_at) VALUES (?,?,?,?,?)",
-            (g.user["id"], quiz_id, score, total, now_iso()))
     return jsonify({"score": score, "total": total,
                     "passed": score * 100 >= total * PASS_MARK, "review": review})
 
@@ -1301,23 +1297,9 @@ def user_cards(user_id, due_only=False):
 
 
 @app.route("/api/flashcards", methods=["GET"])
-@auth_required
 def flashcards_due():
-    # Free users get the letters and tone cards as a genuine taste of SRS;
-    # Survival/Fluency unlock the full deck.
-    if tier_rank(g.user["tier"]) < tier_rank("survival"):
-        count = query_one("SELECT COUNT(*) AS c FROM flashcards WHERE user_id = ?",
-                          (g.user["id"],))
-        if not count or count["c"] == 0:
-            seed_flashcards(g.user["id"], groups={"Letters", "Tones"})
-        return jsonify({"cards": user_cards(g.user["id"]), "tier": g.user["tier"],
-                        "note": "Free preview cards — the full deck unlocks with Survival Igbo."})
-    # Paid tiers: make sure the full deck exists (INSERT OR IGNORE /
-    # ON CONFLICT DO NOTHING keeps this idempotent), then return only the
-    # cards that are due for review today.
-    seed_flashcards(g.user["id"])
-    return jsonify({"cards": user_cards(g.user["id"], due_only=True),
-                    "tier": g.user["tier"]})
+    # No accounts: send the whole deck; the browser schedules reviews (Leitner boxes).
+    return jsonify({"cards": FLASHCARDS})
 
 
 @app.route("/api/flashcards/review", methods=["POST"])
@@ -1350,39 +1332,23 @@ def _require_fluency():
 
 
 @app.route("/api/dialogues", methods=["GET"])
-@auth_required
 def dialogues():
-    gate = _require_fluency()
-    if gate:
-        return gate
     return jsonify({"dialogues": DIALOGUES})
 
 
 @app.route("/api/proverbs", methods=["GET"])
-@auth_required
 def proverbs():
-    gate = _require_fluency()
-    if gate:
-        return gate
     return jsonify({"proverbs": PROVERBS})
 
 
 @app.route("/api/writing-practice", methods=["GET"])
-@auth_required
 def writing_practice():
-    gate = _require_fluency()
-    if gate:
-        return gate
     items = [{"id": w["id"], "prompt": w["prompt"], "hint": w["hint"]} for w in WRITING_PRACTICE]
     return jsonify({"items": items})
 
 
 @app.route("/api/writing-practice/check", methods=["POST"])
-@auth_required
 def writing_check():
-    gate = _require_fluency()
-    if gate:
-        return gate
     data = request.get_json(silent=True) or {}
     wid = (data.get("id") or "").strip()
     given = (data.get("answer") or "").strip().lower()

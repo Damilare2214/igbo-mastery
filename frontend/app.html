@@ -3,55 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Igbo Mastery — Learn Igbo: Tones, Alphabet &amp; Survival Igbo</title>
-<meta name="description" content="Learn real Igbo: the tones, the 36-letter alphabet, the dotted letters ị ọ ụ ṅ, greetings, numbers, family, food, the market and daily life. Free foundation course.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b6e4f'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23ffd166' font-family='Georgia'%3E%E1%BB%8B%3C/text%3E%3C/svg%3E">
+<title>Classroom · Igbo Mastery</title>
+<meta name="description" content="Free Igbo lessons: the tones, the 36-letter alphabet, the dotted letters ị ọ ụ ṅ, greetings, numbers, family, food, the market, flashcards, dialogues and proverbs.">
+<meta name="theme-color" content="#ece0c8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23ece0c8'/%3E%3Cpath d='M32 32m0 0a3 3 0 0 1 6 0a9 9 0 0 1-15 4a15 15 0 0 1 22-13a21 21 0 0 1-10 32' fill='none' stroke='%231c1410' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="flow.css">
 </head>
 <body>
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="#/">
-      <span class="brand-mark">ị</span>
-      <span class="brand-name">Igbo Mastery</span>
-    </a>
-    <nav class="main-nav" id="main-nav">
-      <a href="#/" data-nav="home">Home</a>
-      <a href="#/learn" data-nav="learn">Learn</a>
-      <a href="#/flashcards" data-nav="flashcards">Flashcards</a>
-      <a href="#/certificate" data-nav="certificate">Certificate</a>
+    <a class="brand" href="index.html"><span class="brand-name">Igbo Mastery</span></a>
+    <nav class="main-nav" id="main-nav" aria-label="Classroom">
+      <a href="#/learn">Lessons</a>
+      <a href="#/flashcards">Flashcards</a>
+      <a href="#/fluency">Practice</a>
+      <a href="#/certificate">Certificate</a>
     </nav>
-    <div class="header-actions" id="header-actions"></div>
-    <button class="nav-toggle" id="nav-toggle" aria-label="Menu">☰</button>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-controls="main-nav">Menu</button>
   </div>
 </header>
 
-<main id="app" class="wrap"><noscript>This learning app needs JavaScript switched on.</noscript></main>
+<main id="app" class="wrap"><noscript>The classroom needs JavaScript switched on.</noscript></main>
 
 <footer class="site-footer">
   <div class="wrap footer-inner">
-    <div>
-      <div class="brand footer-brand"><span class="brand-mark">ị</span><span class="brand-name">Igbo Mastery</span></div>
-      <p class="footer-tag">Igbo Mastery helps diaspora families and heritage learners speak Igbo — starting with the tones, the alphabet and the dotted letters.</p>
-    </div>
-    <div class="footer-links">
-      
-      <a href="#/learn">Free foundation</a>
-      <a href="#/terms">Terms</a>
-      <a href="#/privacy">Privacy</a>
-      <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>
-    </div>
+    <span>© <span id="year"></span> Igbo Mastery. Made for the Igbo diaspora.</span>
+    <span class="footer-links"><a href="index.html">Home</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a><a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a></span>
   </div>
-  <div class="wrap footer-legal">© <span id="year"></span> Igbo Mastery. Made for the Igbo diaspora.</div>
 </footer>
 
-<div id="toast" class="toast" hidden></div>
-<script src="app.js"></script>
-<script src="flow.js" data-hero=".hero" data-dark="#140b07" data-k="Tone" data-h="Pitch is part of the word." data-p="Scroll to turn the pot."></script>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js?v=7"></script>
 </body>
 </html>

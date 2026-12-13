@@ -3,20 +3,48 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Igbo Mastery — Speak Igbo. Connect with home. Free.</title>
-<meta name="description" content="Learn Igbo tones, the alphabet and the dotted letters, then everyday Igbo for family. A free course for the Igbo diaspora and heritage learners.">
-<meta name="theme-color" content="#140b07">
+<title>Igbo Mastery: free Igbo lessons for the diaspora</title>
+<meta name="description" content="Free Igbo lessons: the tones, the 36-letter alphabet, the dotted letters ị ọ ụ ṅ, then greetings, numbers, family, food, the market, dialogues and proverbs.">
+<meta name="theme-color" content="#ece0c8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23ece0c8'/%3E%3Cpath d='M32 32m0 0a3 3 0 0 1 6 0a9 9 0 0 1-15 4a15 15 0 0 1 22-13a21 21 0 0 1-10 32' fill='none' stroke='%231c1410' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="intro.css">
 <style>
 :root{
   --pad:clamp(20px,6vw,88px);
-  --bg:#140b07;--fg:#f7ecdb;--muted:#cdb9a2;--line:rgba(247,236,219,.18);--panel:rgba(30,15,8,.8);
-  --accent:#b8431b;--on-accent:#fff;--accent2:#eab04a;--focus:#ffd98a;
-  --r:6px;--seal-r:50%;
-  --display:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,"Noto Serif","DejaVu Serif",serif;
-  --script:"Iowan Old Style","Palatino Linotype",Georgia,"Noto Serif","DejaVu Serif",serif;
+  --bg:#ece0c8;--fg:#1c1410;--muted:#5c4a3c;--line:rgba(28,20,16,.16);--panel:rgba(236,224,200,.85);
+  --accent:#8e2f1a;--on-accent:#fff8ee;--accent2:#b5832c;--focus:#8e2f1a;
+  --r:2px;--seal-r:2px;--dw:700;
+  --display:"Noto Serif",Georgia,serif;--script:"Noto Serif",Georgia,serif;
   --body:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;
-  --backdrop:radial-gradient(ellipse at 70% 40%,#4a2210 0%,#241008 44%,#140b07 78%);
+  --backdrop:#ece0c8;
+}
+h1{font-size:clamp(2.6rem,6vw,5.4rem);line-height:1.04;max-width:12ch;letter-spacing:-.02em}
+h2{font-size:clamp(2rem,4.2vw,3.5rem);max-width:16ch;line-height:1.1}
+.shade{display:none}
+.ink-on #stage{opacity:1}
+.noink #stage{display:none}
+.top{background:linear-gradient(var(--bg) 35%,color-mix(in srgb,var(--bg) 0%,transparent))}
+.uli-hero{position:absolute;right:5vw;top:50%;transform:translateY(-50%);width:min(40vw,58vh);aspect-ratio:1;pointer-events:none}
+.go{transition:filter .2s}.go:hover{transform:none;filter:brightness(1.1)}
+.note{margin-top:1.6rem;max-width:27rem;font-size:.98rem;color:var(--muted)}
+@media (hover:none){.note .m{display:none}}
+@media (hover:hover){.note .t{display:none}}
+.tonewords{display:flex;flex-wrap:wrap;gap:clamp(18px,4vw,56px);margin-top:clamp(5rem,18vh,9rem)}
+.tw{background:none;border:0;padding:0;font:inherit;color:var(--fg);cursor:pointer;text-align:left}
+.tw .w{display:block;font:600 clamp(2.4rem,6vw,4.6rem)/1 var(--display)}
+.tw .m{display:block;margin-top:.5rem;color:var(--muted)}
+.tw:hover .w{color:var(--accent)}
+.say .gloss{margin-top:1.4rem;max-width:34rem;color:var(--muted);line-height:1.6}
+.reel .n{color:var(--fg);font-weight:600}
+.reel p{max-width:30rem}
+.why p{font-family:var(--display);font-weight:500;font-size:clamp(1.4rem,2.6vw,2.2rem);line-height:1.35;max-width:38rem}
+.why p+p{margin-top:1.4rem;font:1.1rem/1.6 var(--body);color:var(--muted);max-width:32rem}
+.free h2{color:var(--fg);font-size:clamp(2rem,4.2vw,3.5rem);letter-spacing:-.01em;line-height:1.1}
+@media (max-width:899px){
+  .ch:first-child{padding-bottom:calc(56vw + 6vh)}
+  .uli-hero{top:auto;bottom:4vh;right:auto;left:var(--pad);transform:none;width:52vw}
 }
 </style>
 </head>
@@ -24,57 +52,85 @@
 <a class="skip" href="#start">Skip to content</a>
 <div class="backdrop" aria-hidden="true"></div>
 <canvas id="stage" aria-hidden="true"></canvas>
-<div class="shade" aria-hidden="true"></div>
 
 <header class="top">
   <a class="brand" href="index.html">Igbo Mastery</a>
-  <a class="enter" href="app.html#/learn">Enter the classroom<i aria-hidden="true">&rarr;</i></a>
+  <a class="enter" href="app.html#/learn">Classroom</a>
 </header>
 
 <main id="start">
   <section class="ch txt">
-    <span class="ghost-word" aria-hidden="true">ị</span>
-    <h1><span class="ln"><span>Speak Igbo.</span></span><span class="ln"><span>Connect</span></span><span class="ln"><span>with home.</span></span></h1>
-    <p class="sub fade" style="--d:.55s">Learn the tones, the alphabet and the dotted letters ị ọ ụ ṅ, then the Igbo you use with family from day one.</p>
-    <div><a class="go fade" style="--d:.75s" href="app.html#/learn">Start learning <i aria-hidden="true">&rarr;</i></a></div>
+    <div class="uli-hero" aria-hidden="true"></div>
+    <h1>Igbo lessons for the diaspora</h1>
+    <p class="sub">Many people understand more Igbo than they can speak. These lessons start with the tones, the alphabet and the dotted letters ị ọ ụ ṅ, then give you the Igbo you use with family. They are free.</p>
+    <div><a class="go" href="app.html#/learn">Start lesson 1</a></div>
+    <p class="note"><span class="m">The lines on this page are drawn the way uli is: drag across the wall to draw your own, or click to place a dot.</span><span class="t">The lines on this page are drawn the way uli is. Tap the wall to place a dot.</span></p>
   </section>
 
   <section class="ch say txt">
-    <h2><span class="ln"><span>One word.</span></span><span class="ln"><span>Four meanings.</span></span></h2>
-    <div class="big" data-slide="-16" style="font-size:clamp(2.6rem,9.5vw,9rem)" aria-label="ákwá àkwá ákwà àkwà">ákwá àkwá ákwà àkwà</div>
-    <p class="gloss fade"><b>ákwá</b>cry &nbsp;&nbsp;&nbsp; <b>àkwá</b>egg &nbsp;&nbsp;&nbsp; <b>ákwà</b>cloth &nbsp;&nbsp;&nbsp; <b>àkwà</b>bed</p>
+    <h2>In Igbo, the tone changes the word.</h2>
+    <div class="tonewords">
+      <button class="tw" type="button" data-p="HH"><span class="w" lang="ig">ákwá</span><span class="m">to cry</span></button>
+      <button class="tw" type="button" data-p="LH"><span class="w" lang="ig">àkwá</span><span class="m">egg</span></button>
+      <button class="tw" type="button" data-p="HL"><span class="w" lang="ig">ákwà</span><span class="m">cloth</span></button>
+      <button class="tw" type="button" data-p="LL"><span class="w" lang="ig">àkwà</span><span class="m">bed</span></button>
+    </div>
+    <p class="gloss">The marks above each word show high and low pitch, syllable by syllable. Tap a word to draw its tones again, then say it aloud.</p>
   </section>
 
   <section class="ch path txt">
-    <h2><span class="ln"><span>Three parts.</span></span></h2>
+    <h2>What the course covers</h2>
     <ol class="reel">
-      <li><span class="n" aria-hidden="true">ị</span><div><h3>Igbo Foundation</h3><p>What Igbo is, the tones, the alphabet and the dotted letters.</p></div></li>
+      <li><span class="n" aria-hidden="true">ị</span><div><h3>Foundation</h3><p>What Igbo is, the tones, the 36-letter alphabet and the dotted letters.</p></div></li>
       <li><span class="n" aria-hidden="true">ọ</span><div><h3>Survival Igbo</h3><p>Greetings and numbers, family, food, the market and daily life.</p></div></li>
-      <li><span class="n" aria-hidden="true">ụ</span><div><h3>Fluency Kit</h3><p>Dialogues, spaced-repetition flashcards, writing practice, twelve proverbs (ilu) and a certificate.</p></div></li>
+      <li><span class="n" aria-hidden="true">ụ</span><div><h3>Fluency kit</h3><p>Six dialogues, flashcards, writing practice with a dotted-letter pad, and twelve proverbs (ilu) with their meanings.</p></div></li>
     </ol>
   </section>
 
   <section class="ch why txt">
-    <p class="scrub">Many people <em>understand</em> more Igbo than they can <em>speak</em>. Flashcards, dialogues and writing practice turn what you half-know into words you can say, and the lessons teach correct spelling, so you write it the way Igbo people do.</p>
+    <p>Flashcards, dialogues and writing practice turn the Igbo you half-know into words you can say.</p>
+    <p>The lessons teach the standard spelling, dots and tone marks included, so you write it the way Igbo readers expect.</p>
   </section>
 
   <section class="ch free txt">
-    <h2><span class="ln"><span>Free.</span></span></h2>
-    <p class="sub fade">No card, no trial timer, no renewal. Your progress is saved to your free account.</p>
-    <div><a class="go fade" href="app.html#/learn">Open the classroom <i aria-hidden="true">&rarr;</i></a></div>
+    <h2>Free, and you don't need an account</h2>
+    <p class="sub">Open the classroom and start. Your progress stays in this browser. Finish every lesson and pass every quiz, and you can make a certificate of completion for the course.</p>
+    <div><a class="go" href="app.html#/learn">Open the classroom</a></div>
   </section>
 </main>
 
 <footer>
-  <span>© 2026 Igbo Mastery. Made for the Igbo diaspora.</span>
+  <span>© 2026 Igbo Mastery. Made for the Igbo diaspora. Brush engine: <a href="https://github.com/lemomo-ai/lemo-opuscar">Lemo-Opuscar</a>.</span>
   <nav aria-label="Footer"><a href="app.html#/terms">Terms</a><a href="app.html#/privacy">Privacy</a></nav>
 </footer>
 
 <script src="intro.js"></script>
 <script type="module">
-  import { mount } from "./kit.js";
-  import { build } from "./scene.js";
-  if (document.documentElement.classList.contains("js")) mount(document.getElementById("stage"), build, { mode: "scroll", offsetX: 0.16 });
+  import { mountInk, sweep } from "./ink/scene.js";
+  import { uliSpiral } from "./ink/uli.js";
+  import { mk, drawSeq } from "./ink/brush.js";
+  const d = document, $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)];
+
+  // High and low pitch marks over each syllable of a word: H high, L low.
+  const levels = pattern => {
+    let S, key;
+    return (c, r, p) => {
+      if (key !== r.w + "x" + r.h) {
+        key = r.w + "x" + r.h; const n = pattern.length, gap = r.w * .08, seg = (r.w - gap * (n - 1)) / n, w = Math.max(3, r.h * .06);
+        S = [...pattern].map((t, i) => { const x0 = i * (seg + gap) + seg * .1, x1 = x0 + seg * .8, y = t === "H" ? -r.h * .42 : -r.h * .14;
+          return mk([[x0, y, .8], [(x0 + x1) / 2, y, 1], [x1, y, .8]], { w, tone: .94, dry: .15, wet: .2, prof: "even", rough: .06, seed: 40 + i + n * 3, nb: 10 }); });
+      }
+      drawSeq(c, S, p, 1, .1);
+    };
+  };
+
+  const secs = $$(".ch");
+  const ink = mountInk($("#stage"), { pan: () => scrollY * .8, sections: () => secs.map(s => s.offsetTop * .8), brush: true, world: "uli", brushScale: .32, bleed: 2.5, paperCol: [.925, .878, .784] });
+  if (ink) {
+    ink.mark($(".uli-hero"), uliSpiral(), { on: "load", delay: 300, dur: 2600 });
+    $$(".tw").forEach((b, i) => { const m = ink.mark(b.querySelector(".w"), levels(b.dataset.p), { delay: i * 350, dur: 700 }); b.addEventListener("click", () => ink.play(m)); });
+    ink.mark($(".free h2"), sweep(), { dur: 900 });
+  }
 </script>
 </body>
 </html>

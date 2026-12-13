@@ -1,29 +1,29 @@
-/* Igbo Mastery - single-page app, no build step.
- *
- * API_BASE: when this file is served by the Flask backend itself (local
- * testing) calls go to the same origin. When the site is hosted on Netlify,
- * replace the address below with your Render backend address, e.g.
- *   const API_BASE = "https://igbo-mastery-api.onrender.com";
+/* Igbo Mastery classroom: a single-page app with no build step and no accounts.
+ * Lessons, quizzes and practice come from the API; progress, flashcard scheduling and the
+ * certificate live in this browser (localStorage).
  */
 const API_BASE = (location.hostname === "localhost" || location.hostname === "127.0.0.1" ||
                   location.hostname.endsWith(".e2b.app"))
   ? ""
   : "https://igbo-mastery-api.onrender.com";
 
-const TOKEN_KEY = "igbo_mastery_token";
-const USER_KEY = "igbo_mastery_user";
+const PROGRESS_KEY = "igbo_progress", SRS_KEY = "igbo_srs", CERT_KEY = "igbo_cert", PASS = 70;
+["igbo_mastery_token", "igbo_mastery_user"].forEach(k => localStorage.removeItem(k));   // old logins are no longer used
 
 const state = {
-  user: null,
   content: null,
-  progress: null,       // {completed:[], quizzes:{}, tier:""}
-  quizPicks: {},        // quizId -> [optionIndex,...]
-  quizResults: {},      // quizId -> result
+  progress: Object.assign({ completed: [], quizzes: {} }, JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}")),
+  srs: JSON.parse(localStorage.getItem(SRS_KEY) || "{}"),   // cardId -> {box, due}
+  deck: null,
+  quizPicks: {},
+  quizResults: {},
   fcQueue: [],
   fcIndex: 0,
   fcFlipped: false,
   fluencyTab: "dialogues",
 };
+const saveProgress = () => localStorage.setItem(PROGRESS_KEY, JSON.stringify(state.progress));
+const saveSrs = () => localStorage.setItem(SRS_KEY, JSON.stringify(state.srs));
 
 /* ---------------- helpers ---------------- */
 const $app = document.getElementById("app");
@@ -34,37 +34,13 @@ function esc(s) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-function token() { return localStorage.getItem(TOKEN_KEY); }
-
 async function api(path, opts = {}) {
   const headers = Object.assign({}, opts.headers || {});
   if (opts.body) headers["Content-Type"] = "application/json";
-  if (token()) headers["Authorization"] = "Bearer " + token();
-  const res = await fetch(API_BASE + path, {
-    method: opts.method || "GET",
-    headers,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+  const res = await fetch(API_BASE + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
   let data = null;
   try { data = await res.json(); } catch (e) { /* non-JSON */ }
   return { ok: res.ok, status: res.status, data };
-}
-
-function saveSession(t, user) {
-  if (t) localStorage.setItem(TOKEN_KEY, t);
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-  state.user = user || state.user;
-  renderHeaderActions();
-}
-
-function logout() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-  state.user = null;
-  state.progress = null;
-  renderHeaderActions();
-  location.hash = "#/";
-  render();
 }
 
 let toastTimer = null;
@@ -76,197 +52,59 @@ function toast(msg, ms = 4200) {
   toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
-const TIER_RANK = { free: 0, survival: 1, fluency: 2 };
-function userTier() { return state.user ? state.user.tier : "free"; }
-// The whole course is free: every signed-in user has full access.
-function hasTier(t) { return true; }
-
-
 function setActiveNav() {
-  const route = location.hash.split("?")[0] || "#/";
+  const route = (location.hash || "#/learn").split("?")[0];
   document.querySelectorAll(".main-nav a").forEach(a => {
     const target = a.getAttribute("href").split("?")[0];
-    a.classList.toggle("active", route === target ||
-      (target !== "#/" && route.startsWith(target)));
+    a.classList.toggle("active", route === target || route.startsWith(target + "/") || (target === "#/learn" && (route === "#/" || route.startsWith("#/lesson") || route.startsWith("#/quiz"))));
   });
 }
 
-/* ---------------- header ---------------- */
-function renderHeaderActions() {
-  const el = document.getElementById("header-actions");
-  if (state.user) {
-    el.innerHTML =
-      `<a class="btn btn-ghost" href="#/account">${esc(state.user.name || state.user.email)}</a>` +
-      `<button class="btn btn-primary btn-small" id="logout-btn">Sign out</button>`;
-    const b = document.getElementById("logout-btn");
-    if (b) b.addEventListener("click", logout);
-  } else {
-    el.innerHTML =
-      `<a class="btn btn-ghost" href="#/account">Sign in</a>` +
-      `<a class="btn btn-primary btn-small" href="#/account?mode=register">Start free</a>`;
-  }
-}
-
-/* ---------------- shared bits ---------------- */
-function gateCard(need, what) {
-  return `<div class="alert alert-gate"><strong>${esc(what)}</strong> is free. Create a free account to open it.
-    <div class="mt-16"><a class="btn btn-primary" href="#/account?mode=register">Create free account</a></div></div>`;
-}
-
+const passed = q => q && q.total > 0 && q.score * 100 >= q.total * PASS;
 function progressStats() {
-  if (!state.content || !state.progress) return null;
-  const lessons = state.content.lessons;
-  const quizzes = state.content.quizzes;
+  if (!state.content) return null;
+  const lessons = state.content.lessons, quizzes = state.content.quizzes;
   const doneLessons = lessons.filter(l => state.progress.completed.includes(l.id)).length;
-  const passedQuizzes = Object.values(state.progress.quizzes || {})
-    .filter(q => q.total > 0 && q.score * 100 >= q.total * 70).length;
-  const total = lessons.length + quizzes.length;
-  const done = doneLessons + passedQuizzes;
-  return { done, total, doneLessons, passedQuizzes,
-           lessons: lessons.length, quizzes: quizzes.length,
-           pct: total ? Math.round(done * 100 / total) : 0 };
+  const passedQuizzes = quizzes.filter(q => passed(state.progress.quizzes[q.id])).length;
+  const total = lessons.length + quizzes.length, done = doneLessons + passedQuizzes;
+  return { done, total, doneLessons, passedQuizzes, lessons: lessons.length, quizzes: quizzes.length, pct: total ? Math.round(done * 100 / total) : 0 };
 }
-
 function progressBarHTML() {
   const s = progressStats();
   if (!s) return "";
   return `<div class="progress-track"><div class="progress-fill" style="width:${s.pct}%"></div></div>
-    <div class="progress-label">${s.done} of ${s.total} steps complete (${s.pct}%) — ${s.doneLessons} lessons, ${s.passedQuizzes} quizzes passed</div>`;
+    <div class="progress-label">${s.doneLessons} of ${s.lessons} lessons, ${s.passedQuizzes} of ${s.quizzes} quizzes passed. Saved in this browser.</div>`;
 }
 
 /* ---------------- pages ---------------- */
-function pageHome() {
-  return `
-  <section class="hero">
-    <div class="wrap">
-      <span class="pill">100% free course</span>
-      <h1>Speak Igbo.<br>Connect with home.</h1>
-      <p class="lead">Igbo is a tonal language — the pitch of your voice is part of every word.
-      Learn the tones, the 36-letter alphabet and the dotted letters ị ọ ụ ṅ, then move on to
-      survival Igbo you can use with family from day one.</p>
-      <div class="cta-row">
-        <a class="btn btn-gold" href="#/learn">Start learning free</a>
-      </div>
-      <div class="igbo-flash">
-        <span><small>Hello</small>Ndeewo</span>
-        <span><small>Thank you</small>Daalụ</span>
-        <span><small>Mother</small>nne</span>
-        <span><small>Market</small>ahịa</span>
-        <span><small>Water</small>mmiri</span>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div class="eyebrow">Why tone comes first</div>
-      <h2>One word. Four meanings.</h2>
-      <p class="muted">Written without tone marks, <strong>akwa</strong> is a single word. Spoken four ways,
-      it is four different words — the same trick that makes Mandarin tones matter.</p>
-    </div>
-    <div class="tone-demo">
-      <div class="tone-card"><div class="word tone-high">ákwá</div><div class="meaning">cry</div></div>
-      <div class="tone-card"><div class="word tone-low">àkwá</div><div class="meaning">egg</div></div>
-      <div class="tone-card"><div class="word tone-high">ákwà</div><div class="meaning">cloth</div></div>
-      <div class="tone-card"><div class="word tone-low">àkwà</div><div class="meaning">bed</div></div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div class="eyebrow">What you get</div>
-      <h2>A real course, built for diaspora families</h2>
-    </div>
-    <div class="grid grid-3">
-      <div class="card"><div class="feature-icon">ị</div>
-        <h3>Written properly</h3>
-        <p class="muted">Every lesson teaches the dotted letters ị ọ ụ ṅ and correct spelling,
-        so you read Igbo the way Igbo people write it.</p></div>
-      <div class="card"><div class="feature-icon">◎</div>
-        <h3>Built around tone</h3>
-        <p class="muted">Tone is taught first and reinforced everywhere — because in Igbo,
-        pitch is meaning.</p></div>
-      <div class="card"><div class="feature-icon">↻</div>
-        <h3>It sticks</h3>
-        <p class="muted">Quizzes after every module, spaced-repetition flashcards and a
-        progress bar keep you moving.</p></div>
-      <div class="card"><div class="feature-icon">⌂</div>
-        <h3>Family vocabulary</h3>
-        <p class="muted">Greetings, numbers, family, food, the market and daily life —
-        the words you actually use at home.</p></div>
-      <div class="card"><div class="feature-icon">❝</div>
-        <h3>Proverbs (ilu)</h3>
-        <p class="muted">Igbo wisdom in the Fluency Kit: twelve classic proverbs with
-        meanings, ready to use.</p></div>
-      <div class="card"><div class="feature-icon">★</div>
-        <h3>A certificate</h3>
-        <p class="muted">Finish the Fluency Kit and earn a downloadable certificate of
-        completion with your name on it.</p></div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div class="eyebrow">Questions</div>
-      <h2>Before you start</h2>
-    </div>
-    <div class="faq">
-      <details><summary>Is the free course really free?</summary>
-        <p>Yes. Every part of the course, including the Fluency Kit and the certificate, is free. No card needed, no trial timer.</p></details>
-      <details><summary>I understand some Igbo but cannot speak it. Is this for me?</summary>
-        <p>That is exactly who the Fluency Kit is for. Many heritage learners understand more than they can say — the flashcards, dialogues and writing practice are built to turn passive understanding into active speaking and writing.</p></details>
-      <details><summary>Can my children use it?</summary>
-        <p>Yes. Parents learn alongside their children in most families who use this course. The vocabulary modules (family, food, market) are the first words children pick up.</p></details>
-      <details><summary>How long does access last?</summary>
-        <p>Forever. There is no subscription and no renewal. Your progress is saved to your account.</p></details>
-    </div>
-  </section>`;
-}
-
-function pagePricing() { return pageHome(); }
-
 async function pageLearn() {
   if (!state.content) await loadContent();
-  if (!state.user) {
-    return `<section class="section">
-      <div class="alert alert-gate"><strong>Create your free account to save your progress.</strong>
-      <div class="mt-16"><a class="btn btn-primary" href="#/account?mode=register">Create free account</a>
-      <a class="btn btn-ghost" href="#/account">I already have one</a></div></div>
-      ${lessonListHTML(true)}</section>`;
-  }
-  await refreshProgress();
   return `<section class="section">
     <div class="learn-layout">
-      <aside class="lesson-side"><div class="card">
+      <aside class="lesson-side">
         <h3>Your progress</h3>
         ${progressBarHTML()}
-        <div class="mt-16" id="lesson-list">${lessonListHTML(false)}</div>
-      </div></aside>
-      <div id="lesson-main"><div class="card"><h3>Pick a lesson to begin</h3>
-        <p class="muted">Start with “What Igbo is — and why it sounds like music”. Everything you complete is saved automatically.</p></div></div>
+        <div class="mt-16" id="lesson-list">${lessonListHTML()}</div>
+      </aside>
+      <div id="lesson-main">
+        <h2>Start with lesson 1</h2>
+        <p class="muted">“${esc(state.content.lessons[0].title)}” takes about ${state.content.lessons[0].minutes} minutes. Lessons you mark as finished are ticked in the list.</p>
+        <a class="btn btn-primary" href="#/lesson/${state.content.lessons[0].id}">Open lesson 1</a>
+      </div>
     </div>
   </section>`;
 }
 
-function lessonListHTML(locked) {
-  const groups = [
-    { tier: "free", label: "Igbo Foundation — free" },
-    { tier: "survival", label: "Survival Igbo" },
-  ];
+function lessonListHTML() {
+  const groups = [{ tier: "free", label: "Foundation" }, { tier: "survival", label: "Survival Igbo" }];
   let html = "";
   for (const grp of groups) {
     const lessons = state.content.lessons.filter(l => l.tier === grp.tier);
     if (!lessons.length) continue;
     html += `<div class="eyebrow mt-16">${esc(grp.label)}</div>`;
     for (const l of lessons) {
-      const done = state.progress && state.progress.completed.includes(l.id);
-      const accessible = !locked && hasTier(l.tier);
-      const icon = done ? '<span class="tick">✓</span>'
-        : accessible ? '<span class="tick" style="color:#bcdccd">○</span>'
-        : '<span class="lock">🔒</span>';
-      html += accessible
-        ? `<a class="lesson-item ${done ? "done" : ""}" href="#/lesson/${l.id}">${icon}<span>${esc(l.title)}</span></a>`
-        : `<div class="lesson-item ${done ? "done" : ""}">${icon}<span>${esc(l.title)}</span></div>`;
+      const done = state.progress.completed.includes(l.id);
+      html += `<a class="lesson-item ${done ? "done" : ""}" href="#/lesson/${l.id}"><span class="tick" aria-label="${done ? "finished" : "not finished"}">${done ? "✓" : ""}</span><span>${esc(l.title)}</span></a>`;
     }
   }
   return html;
@@ -275,39 +113,25 @@ function lessonListHTML(locked) {
 async function pageLesson(id) {
   if (!state.content) await loadContent();
   const lesson = state.content.lessons.find(l => l.id === id);
-  if (!lesson) return `<section class="section"><div class="alert alert-warn">Lesson not found. <a href="#/learn">Back to lessons</a></div></section>`;
-  if (!state.user && TIER_RANK[lesson.tier] > 0) {
-    return `<section class="section">${gateCard(lesson.tier, "This lesson")}
-      <a class="btn btn-ghost" href="#/learn">Back to lessons</a></section>`;
-  }
-  if (state.user && !hasTier(lesson.tier)) {
-    return `<section class="section">${gateCard(lesson.tier, "This lesson")}
-      <a class="btn btn-ghost" href="#/learn">Back to lessons</a></section>`;
-  }
-  if (state.user) await refreshProgress();
-  const done = state.progress && state.progress.completed.includes(id);
+  if (!lesson) return `<section class="section"><p class="alert alert-warn">Lesson not found. <a href="#/learn">Back to lessons</a></p></section>`;
+  const done = state.progress.completed.includes(id);
   const quizzes = state.content.quizzes.filter(q => q.lesson === id);
   const idx = state.content.lessons.findIndex(l => l.id === id);
   const next = state.content.lessons[idx + 1];
-  let html = `<section class="section">
-    <a class="btn btn-ghost" href="#/learn">← All lessons</a>
-    <div class="card mt-16">
-      <span class="badge">${esc(lesson.tier === "free" ? "Igbo Foundation" : lesson.tier === "survival" ? "Survival Igbo" : "Igbo Fluency Kit")}</span>
-      <h1 style="font-size:clamp(1.5rem,3.4vw,2.1rem);margin-top:10px">${esc(lesson.title)}</h1>
-      <p class="muted">About ${lesson.minutes} minutes ${done ? "· completed ✓" : ""}</p>`;
+  let html = `<section class="section lesson">
+    <a class="back" href="#/learn">All lessons</a>
+    <p class="eyebrow mt-16">${esc(lesson.tier === "free" ? "Foundation" : "Survival Igbo")} · about ${lesson.minutes} minutes${done ? " · finished" : ""}</p>
+    <h1>${esc(lesson.title)}</h1>`;
   html += lesson.blocks.map(renderBlock).join("");
   if (quizzes.length) {
-    html += `<div class="callout"><div class="callout-title">Quiz time</div>
-      <p>Lock in what you just learned.</p>
+    html += `<div class="callout"><div class="callout-title">Quiz</div>
+      <p>Check what you just learned. You need ${PASS}% to pass.</p>
       <a class="btn btn-primary" href="#/quiz/${quizzes[0].id}">Take the quiz</a></div>`;
   }
-  html += `<div class="mt-24" style="display:flex;gap:10px;flex-wrap:wrap">
-      ${done
-        ? `<span class="btn btn-outline" disabled>Completed ✓</span>`
-        : `<button class="btn btn-primary" id="mark-done" data-lesson="${id}">Mark lesson complete</button>`}
-      ${next && hasTier(next.tier) ? `<a class="btn btn-outline" href="#/lesson/${next.id}">Next: ${esc(next.title)} →</a>` : ""}
-      ${next && !hasTier(next.tier) ? `<a class="btn btn-gold" href="#/learn">Back to lessons</a>` : ""}
-    </div></div></section>`;
+  html += `<div class="mt-24 row">
+      ${done ? `<span class="muted">You finished this lesson.</span>` : `<button class="btn btn-primary" id="mark-done" data-lesson="${id}">Mark lesson as finished</button>`}
+      ${next ? `<a class="btn btn-outline" href="#/lesson/${next.id}">Next: ${esc(next.title)}</a>` : ""}
+    </div></section>`;
   return html;
 }
 
@@ -323,7 +147,7 @@ function renderBlock(b) {
     case "dotted": return `<div class="lesson-block">` + b.items.map(d =>
       `<div class="dotted-card"><div class="big">${esc(d.letter)}</div>
         <p class="muted" style="margin:6px 0 0">${esc(d.guide)}</p>
-        <div class="words">${d.words.map(w => `<span class="chip">${esc(w.word)} — ${esc(w.meaning)}</span>`).join("")}</div></div>`).join("") + `</div>`;
+        <div class="words">${d.words.map(w => `<span class="chip">${esc(w.word)}: ${esc(w.meaning)}</span>`).join("")}</div></div>`).join("") + `</div>`;
     case "tones": return `<div class="lesson-block"><div class="tones-grid">` + b.items.map(t =>
       `<div class="tone-item"><div class="word">${esc(t.word)}</div><div class="pattern">${esc(t.pattern)}</div><div class="meaning">${esc(t.meaning)}</div></div>`).join("") + `</div></div>`;
     case "table": return `<div class="lesson-block"><table class="data-table"><tr>${b.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr>` +
@@ -337,36 +161,26 @@ function renderBlock(b) {
 async function pageQuiz(id) {
   if (!state.content) await loadContent();
   const meta = state.content.quizzes.find(q => q.id === id);
-  if (!meta) return `<section class="section"><div class="alert alert-warn">Quiz not found. <a href="#/learn">Back to lessons</a></div></section>`;
-  if (!state.user) {
-    return `<section class="section"><div class="alert alert-gate"><strong>Create a free account to take quizzes and save your scores.</strong>
-      <div class="mt-16"><a class="btn btn-primary" href="#/account?mode=register">Create free account</a></div></div>
-      <a class="btn btn-ghost" href="#/learn">Back to lessons</a></section>`;
-  }
-  if (!hasTier(meta.tier)) {
-    return `<section class="section">${gateCard(meta.tier, "This quiz")}
-      <a class="btn btn-ghost" href="#/learn">Back to lessons</a></section>`;
-  }
+  if (!meta) return `<section class="section"><p class="alert alert-warn">Quiz not found. <a href="#/learn">Back to lessons</a></p></section>`;
   const res = await api("/api/quiz/" + id);
   const quiz = res.data;
   const picks = state.quizPicks[id] || (state.quizPicks[id] = []);
   const result = state.quizResults[id];
-  let html = `<section class="section">
-    <a class="btn btn-ghost" href="#/lesson/${meta.lesson}">← Back to lesson</a>
-    <div class="card mt-16">
-      <span class="badge">${esc(meta.tier === "free" ? "Igbo Foundation" : "Survival Igbo")}</span>
-      <h1 style="font-size:clamp(1.4rem,3vw,1.9rem);margin-top:10px">${esc(quiz.title)}</h1>`;
+  const best = state.progress.quizzes[id];
+  let html = `<section class="section lesson">
+    <a class="back" href="#/lesson/${meta.lesson}">Back to the lesson</a>
+    <p class="eyebrow mt-16">${esc(meta.tier === "free" ? "Foundation" : "Survival Igbo")} · quiz${best ? ` · best so far ${best.score} of ${best.total}` : ""}</p>
+    <h1>${esc(quiz.title)}</h1>`;
   if (result) {
-    html += `<div class="score-banner ${result.passed ? "pass" : "fail"} mt-16">
-      ${result.passed ? "Passed" : "Not passed"} — ${result.score} of ${result.total} correct
-      ${result.passed ? "" : "(you need 70% to pass — try again, you're close)"}</div>`;
+    html += `<p class="score-banner ${result.passed ? "pass" : "fail"} mt-16">
+      ${result.passed ? "Passed" : "Not passed yet"}: ${result.score} of ${result.total} correct.
+      ${result.passed ? "" : `You need ${PASS}% to pass.`}</p>`;
   }
   html += quiz.questions.map((q, i) => {
     const picked = picks[i];
     const rev = result && result.review[i];
-    let opts = q.options.map((o, oi) => {
-      let cls = "quiz-opt";
-      let disabled = "";
+    const opts = q.options.map((o, oi) => {
+      let cls = "quiz-opt", disabled = "";
       if (result) {
         disabled = " disabled";
         if (oi === rev.answer) cls += " correct";
@@ -378,31 +192,22 @@ async function pageQuiz(id) {
     return `<div class="quiz-q"><div class="q-text">${i + 1}. ${esc(q.q)}</div>${opts}${explain}</div>`;
   }).join("");
   html += result
-    ? `<div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a class="btn btn-primary" href="#/lesson/${meta.lesson}">Back to the lesson</a>
+    ? `<div class="row"><a class="btn btn-primary" href="#/lesson/${meta.lesson}">Back to the lesson</a>
         <button class="btn btn-outline" id="retake">Try again</button></div>`
     : `<button class="btn btn-primary" id="submit-quiz" ${picks.filter(p => p != null).length < quiz.questions.length ? "disabled" : ""}>Submit answers</button>
-       <p class="form-note">Answer every question to submit. You need 70% to pass.</p>`;
-  html += `</div></section>`;
-  return html;
+       <p class="form-note">Answer every question to submit.</p>`;
+  return html + `</section>`;
 }
 
+/* Flashcards: Leitner boxes kept in this browser. Knew it: up one box. Didn't: back to box 0. */
+const BOX_DAYS = [0, 1, 2, 4, 8];
+const dueCards = () => state.deck.filter(c => !state.srs[c.id] || state.srs[c.id].due <= Date.now()).map(c => Object.assign({ box: (state.srs[c.id] || {}).box || 0 }, c));
 async function pageFlashcards() {
-  if (!state.user) {
-    return `<section class="section"><div class="alert alert-gate"><strong>Create a free account to use the flashcards.</strong>
-      <div class="mt-16"><a class="btn btn-primary" href="#/account?mode=register">Create free account</a></div></div></section>`;
-  }
-  const res = await api("/api/flashcards");
-  state.fcQueue = res.data.cards || [];
-  state.fcIndex = 0;
-  state.fcFlipped = false;
+  if (!state.deck) { const res = await api("/api/flashcards"); state.deck = (res.data && res.data.cards) || []; }
+  state.fcQueue = dueCards(); state.fcIndex = 0; state.fcFlipped = false;
   return `<section class="section">
-    <div class="section-head"><div class="eyebrow">Spaced repetition</div>
-      <h2>Flashcards</h2>
-      <p>${hasTier("survival")
-        ? "Your full deck. Cards you know come back less often; cards you miss come back sooner."
-        : "Free preview: the letters and tone cards. The full deck unlocks with Survival Igbo."}</p>
-    </div>
+    <div class="section-head"><p class="eyebrow">Spaced repetition</p><h2>Flashcards</h2>
+      <p>All ${state.deck.length} cards. Cards you know come back less often; cards you miss come back sooner. The schedule is kept in this browser.</p></div>
     <div class="fc-scene" id="fc-scene"></div>
   </section>`;
 }
@@ -412,82 +217,50 @@ function renderFlashcard() {
   if (!el) return;
   const cards = state.fcQueue;
   if (!cards.length) {
-    el.innerHTML = `<div class="card center"><h3>All done for now 🎉</h3>
-      <p class="muted">No cards are due. Come back later — the schedule spaces your reviews so you remember more with less effort.</p>
+    el.innerHTML = `<div class="center"><h3>Nothing due right now</h3>
+      <p class="muted">Come back later. Spacing your reviews helps you remember more with less effort.</p>
       <a class="btn btn-outline" href="#/learn">Back to lessons</a></div>`;
     return;
   }
   const card = cards[state.fcIndex];
-  const dueTotal = cards.length;
   const face = state.fcFlipped
     ? `<div class="back">${esc(card.back)}</div><div class="back-sub">${esc(card.front)}</div>`
-    : `<div class="front">${esc(card.front)}</div><div class="hint">Tap or press Space to reveal</div>`;
+    : `<div class="front">${esc(card.front)}</div><div class="hint">Tap or press Space to show the answer</div>`;
   el.innerHTML = `
-    <div class="fc-stats"><span>Card ${state.fcIndex + 1} of ${dueTotal} due</span><span>Box ${card.box}/4</span></div>
-    <div class="fc-card" id="fc-card">
-      <span class="group-chip">${esc(card.group)}</span>
-      <span class="box-chip">${"★".repeat(card.box) || "new"}</span>
-      ${face}
-    </div>
+    <div class="fc-stats"><span>Card ${state.fcIndex + 1} of ${cards.length} due</span><span>${esc(card.group)} · box ${card.box} of 4</span></div>
+    <div class="fc-card" id="fc-card">${face}</div>
     ${state.fcFlipped
-      ? `<div class="fc-actions">
-          <button class="btn btn-outline" id="fc-no">I didn't know it (2)</button>
-          <button class="btn btn-primary" id="fc-yes">I knew it (1)</button>
-        </div>`
-      : `<div class="fc-actions"><button class="btn btn-primary" id="fc-flip">Show answer (Space)</button></div>`}
-    <div class="key-hint">Keyboard: Space = reveal · 1 = knew it · 2 = didn't know it</div>`;
-  const cardEl = document.getElementById("fc-card");
-  cardEl.addEventListener("click", () => { if (!state.fcFlipped) { state.fcFlipped = true; renderFlashcard(); } });
-  const flip = document.getElementById("fc-flip");
-  if (flip) flip.addEventListener("click", () => { state.fcFlipped = true; renderFlashcard(); });
-  const yes = document.getElementById("fc-yes");
-  const no = document.getElementById("fc-no");
+      ? `<div class="fc-actions"><button class="btn btn-outline" id="fc-no">I didn't know it (2)</button><button class="btn btn-primary" id="fc-yes">I knew it (1)</button></div>`
+      : `<div class="fc-actions"><button class="btn btn-primary" id="fc-flip">Show answer</button></div>`}
+    <div class="key-hint">Keyboard: Space shows the answer, 1 = knew it, 2 = didn't know it</div>`;
+  document.getElementById("fc-card").addEventListener("click", () => { if (!state.fcFlipped) { state.fcFlipped = true; renderFlashcard(); } });
+  const flip = document.getElementById("fc-flip"); if (flip) flip.addEventListener("click", () => { state.fcFlipped = true; renderFlashcard(); });
+  const yes = document.getElementById("fc-yes"), no = document.getElementById("fc-no");
   if (yes) yes.addEventListener("click", () => reviewCard(card.id, true));
   if (no) no.addEventListener("click", () => reviewCard(card.id, false));
 }
 
-async function reviewCard(cardId, knew) {
-  await api("/api/flashcards/review", { method: "POST", body: { card_id: cardId, knew } });
+function reviewCard(cardId, knew) {
+  const cur = (state.srs[cardId] || {}).box || 0, box = knew ? Math.min(cur + 1, BOX_DAYS.length - 1) : 0;
+  state.srs[cardId] = { box, due: Date.now() + BOX_DAYS[box] * 864e5 };
+  saveSrs();
   state.fcFlipped = false;
   state.fcIndex += 1;
-  if (state.fcIndex >= state.fcQueue.length) {
-    // refresh the queue for the next round
-    const res = await api("/api/flashcards");
-    state.fcQueue = res.data.cards || [];
-    state.fcIndex = 0;
-  }
+  if (state.fcIndex >= state.fcQueue.length) { state.fcQueue = dueCards(); state.fcIndex = 0; }
   renderFlashcard();
 }
 
 async function pageFluency() {
-  if (!state.user) {
-    return `<section class="section"><div class="alert alert-gate"><strong>Sign in to use the Fluency Kit tools.</strong>
-      <div class="mt-16"><a class="btn btn-primary" href="#/account?mode=register">Create free account</a></div></div></section>`;
-  }
-  if (!hasTier("fluency")) {
-    return `<section class="section">${gateCard("fluency", "The Fluency Kit tools")}
-      <div class="grid grid-2 mt-16">
-        <div class="card"><h3>What's inside</h3>
-          <ul class="tier-list"><li>Full spaced-repetition flashcard deck</li>
-          <li>Writing practice with a dotted-letter pad</li>
-          <li>6 dialogue scenes</li><li>12 proverbs (ilu) with meanings</li>
-          <li>Certificate of completion</li></ul></div>
-        <div class="card"><h3>Who it's for</h3>
-          <p class="muted">Heritage learners who understand some Igbo and want to speak and write it —
-          and families who want to go past survival words into real conversation.</p></div>
-      </div></section>`;
-  }
   const tab = state.fluencyTab;
   let body = "";
   if (tab === "dialogues") {
     const res = await api("/api/dialogues");
     body = (res.data.dialogues || []).map(d => `
-      <div class="card mt-16"><span class="badge">Dialogue</span>
-        <h3 class="mt-8">${esc(d.title)}</h3>
+      <article class="dlg"><h3>${esc(d.title)}</h3>
         <p class="muted">${esc(d.scene)}</p>
         ${d.lines.map(l => `<div class="dlg-line"><div class="speaker">${esc(l.speaker)}</div>
           <div><div class="igbo">${esc(l.igbo)}</div><div class="english">${esc(l.english)}</div></div></div>`).join("")}
-      </div>`).join("");
+      </article>`).join("");
   } else if (tab === "proverbs") {
     const res = await api("/api/proverbs");
     body = (res.data.proverbs || []).map(p => `
@@ -496,17 +269,13 @@ async function pageFluency() {
         <div class="meaning">${esc(p.meaning)}</div></div>`).join("");
   } else {
     const res = await api("/api/writing-practice");
-    body = `<div class="alert alert-info">Type the Igbo for each prompt. Use the letter pad for the dotted
-      letters ị ọ ụ ṅ and tone marks. Both dotted and undotted spellings are accepted while you practise —
-      the goal is the dotted one.</div>` +
+    body = `<p class="muted">Type the Igbo for each prompt. Use the letter pad for the dotted letters ị ọ ụ ṅ and the tone marks.
+      Undotted spellings are accepted while you practise, but the dotted spelling is the correct one.</p>` +
       (res.data.items || []).map(w => `
       <div class="wp-item" data-wp="${w.id}">
         <div class="prompt">${esc(w.prompt)}</div>
-        <input class="wp-input" type="text" placeholder="Type the Igbo here…" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <div class="letter-pad">
-          ${["ị", "ọ", "ụ", "ṅ", "á", "à", "í", "ì", "ó", "ò", "ú", "ù"].map(ch =>
-            `<button type="button" data-ch="${ch}">${ch}</button>`).join("")}
-        </div>
+        <input class="wp-input" type="text" placeholder="Type the Igbo here" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">
+        <div class="letter-pad">${["ị", "ọ", "ụ", "ṅ", "á", "à", "í", "ì", "ó", "ò", "ú", "ù"].map(ch => `<button type="button" data-ch="${ch}">${ch}</button>`).join("")}</div>
         <button class="btn btn-primary btn-small wp-check">Check</button>
         <button class="btn btn-ghost btn-small wp-hint-btn">Hint</button>
         <div class="wp-hint" hidden>${esc(w.hint)}</div>
@@ -514,9 +283,8 @@ async function pageFluency() {
       </div>`).join("");
   }
   return `<section class="section">
-    <div class="section-head"><div class="eyebrow">Igbo Fluency Kit</div>
-      <h2>Practice tools</h2></div>
-    <div class="tabs">
+    <div class="section-head"><p class="eyebrow">Fluency kit</p><h2>Practice</h2></div>
+    <div class="tabs" role="tablist">
       <button data-tab="dialogues" class="${tab === "dialogues" ? "active" : ""}">Dialogues</button>
       <button data-tab="proverbs" class="${tab === "proverbs" ? "active" : ""}">Proverbs (ilu)</button>
       <button data-tab="writing" class="${tab === "writing" ? "active" : ""}">Writing practice</button>
@@ -525,104 +293,62 @@ async function pageFluency() {
   </section>`;
 }
 
+/* Certificate: drawn on this device when every lesson is finished and every quiz passed. No code, no account. */
 async function pageCertificate() {
-  if (!state.user) {
-    return `<section class="section"><div class="alert alert-gate"><strong>Sign in to see your certificate.</strong>
-      <div class="mt-16"><a class="btn btn-primary" href="#/account?mode=register">Create free account</a></div></div></section>`;
-  }
-  const res = await api("/api/certificate");
-  const d = res.data;
-  if (!d.eligible) {
-    return `<section class="section">
-      <div class="section-head"><div class="eyebrow">Certificate</div>
-        <h2>Your certificate is waiting</h2>
-        <p>Finish the Igbo Fluency Kit and we will issue a downloadable certificate with your name on it.</p></div>
-      <div class="alert alert-warn">${esc(d.reason || "Not eligible yet.")}</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a class="btn btn-primary" href="#/learn">Go to lessons</a>
-        
-      </div></section>`;
-  }
-  return `<section class="section">
-    <div class="section-head"><div class="eyebrow">Certificate</div>
-      <h2>Congratulations!</h2></div>
-    <div class="certificate">
-      <div class="cert-title">Certificate of Completion</div>
-      <div class="muted">Igbo Mastery — Igbo Fluency Kit</div>
-      <div class="muted" style="margin-top:18px">This certifies that</div>
-      <div class="cert-name">${esc(d.name || state.user.name)}</div>
-      <div class="muted">has completed every lesson and passed every quiz of the Igbo Fluency Kit:
-        tones, alphabet, dotted letters, survival Igbo, flashcards, writing practice, dialogues and proverbs (ilu).</div>
-      <div class="cert-meta">Certificate number: ${esc(d.serial)}<br>Issued: ${esc((d.issued_at || "").slice(0, 10))}</div>
-      <div class="mt-24"><button class="btn btn-primary" id="cert-download">Download certificate (PDF)</button></div>
-    </div></section>`;
+  if (!state.content) await loadContent();
+  const s = progressStats(), ready = s.doneLessons === s.lessons && s.passedQuizzes === s.quizzes;
+  const saved = JSON.parse(localStorage.getItem(CERT_KEY) || "null");
+  return `<section class="section lesson">
+    <p class="eyebrow">Certificate</p><h1>Certificate of completion</h1>
+    <p class="muted">Finish every lesson and pass every quiz, and you can make a certificate for this course. It is drawn on your device and has no verification code. It is not a school, university or government qualification.</p>
+    ${progressBarHTML()}
+    ${ready ? `<div class="field mt-24"><label for="cert-name">Your full name, as it should appear</label><input id="cert-name" maxlength="80" value="${esc(saved ? saved.name : "")}"></div>
+      <button class="btn btn-primary" id="cert-make">Make my certificate</button>
+      <canvas id="cert-canvas" width="1600" height="1131" hidden></canvas><p id="cert-actions"></p>`
+      : `<p class="mt-16"><a class="btn btn-primary" href="#/learn">Continue the lessons</a></p>`}
+  </section>`;
 }
 
-function pageAccount() {
-  const mode = new URLSearchParams(location.hash.split("?")[1] || "").get("mode") || "login";
-  if (state.user) {
-    const s = progressStats();
-    return `<section class="section">
-      <div class="section-head"><div class="eyebrow">Your account</div><h2>Hello, ${esc(state.user.name || "friend")}</h2></div>
-      <div class="grid grid-2">
-        <div class="card">
-          <h3>Your plan</h3>
-          <p><span class="badge ${state.user.tier === "free" ? "" : "gold"}">${esc(state.user.tier_name)}</span></p>
-          <p class="muted">Full access active. Thank you for learning with us.</p>
-          <a class="btn btn-outline" href="#/learn">Continue learning</a>
-        </div>
-        <div class="card">
-          <h3>Your progress</h3>
-          ${s ? progressBarHTML() : `<p class="muted">Start a lesson to see your progress.</p>`}
-        </div>
-      </div>
-      <div class="mt-24"><button class="btn btn-ghost" id="logout-btn2">Sign out</button></div>
-    </section>`;
-  }
-  const isReg = mode === "register";
-  return `<section class="section">
-    <div class="form-card card">
-      <h1 style="font-size:1.6rem">${isReg ? "Create your free account" : "Sign in"}</h1>
-      <p class="muted">${isReg
-        ? "One account, free forever. Your progress is saved automatically."
-        : "Welcome back. Your progress is waiting."}</p>
-      <div class="form-error" id="auth-error" hidden></div>
-      <form id="auth-form">
-        ${isReg ? `<div class="field"><label for="f-name">Your name</label>
-          <input id="f-name" type="text" autocomplete="name" required></div>` : ""}
-        <div class="field"><label for="f-email">Email address</label>
-          <input id="f-email" type="email" autocomplete="email" required></div>
-        <div class="field"><label for="f-pass">Password</label>
-          <input id="f-pass" type="password" autocomplete="${isReg ? "new-password" : "current-password"}" required minlength="8"></div>
-        <button class="btn btn-primary btn-block" type="submit">${isReg ? "Create account" : "Sign in"}</button>
-      </form>
-      <p class="form-note">${isReg
-        ? `Already have an account? <a href="#/account">Sign in</a>`
-        : `New here? <a href="#/account?mode=register">Create a free account</a>`}</p>
-    </div>
-  </section>`;
+function drawCertificate(name) {
+  const cv = document.getElementById("cert-canvas"), x = cv.getContext("2d"), W = cv.width, H = cv.height;
+  x.fillStyle = "#efe3cc"; x.fillRect(0, 0, W, H);
+  x.strokeStyle = "#1c1410"; x.lineWidth = 5; x.strokeRect(60, 60, W - 120, H - 120);
+  // uli border: a row of dots and a spiral in two corners
+  x.fillStyle = "#1c1410"; for (let i = 0; i < 46; i++) { x.beginPath(); x.arc(100 + i * (W - 200) / 45, 96, 4, 0, 7); x.fill(); x.beginPath(); x.arc(100 + i * (W - 200) / 45, H - 96, 4, 0, 7); x.fill(); }
+  x.lineWidth = 4; for (const [cx, cy] of [[190, 230], [W - 190, H - 230]]) { x.beginPath(); for (let t = 0; t <= 1; t += .005) { const a = t * 3.2 * Math.PI * 2, r = 70 * t; t ? x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : x.moveTo(cx, cy); } x.stroke(); }
+  x.textAlign = "center"; x.fillStyle = "#1c1410";
+  x.font = "600 64px Georgia, serif"; x.fillText("Certificate of Completion", W / 2, 300);
+  x.font = "28px Georgia, serif"; x.fillStyle = "#5c4a3c"; x.fillText("Igbo Mastery certifies that", W / 2, 400);
+  let size = 78; x.fillStyle = "#1c1410"; x.font = `italic 600 ${size}px Georgia, serif`;
+  while (x.measureText(name).width > W - 400 && size > 40) { size -= 4; x.font = `italic 600 ${size}px Georgia, serif`; }
+  x.fillText(name, W / 2, 520);
+  x.font = "28px Georgia, serif"; x.fillStyle = "#5c4a3c";
+  x.fillText("has finished every lesson and passed every quiz of the Igbo Mastery course:", W / 2, 620);
+  x.fillText("the tones, the alphabet, the dotted letters ị ọ ụ ṅ, and survival Igbo.", W / 2, 664);
+  x.fillText("Date: " + new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), W / 2, 780);
+  x.font = "20px Georgia, serif"; x.fillStyle = "#8a7766"; x.fillText("A certificate of course completion. It is not a school, university or government qualification.", W / 2, 990);
+  cv.hidden = false; cv.style.width = "100%";
+  document.getElementById("cert-actions").innerHTML = `<a class="btn btn-primary" download="igbo-mastery-certificate.png" href="${cv.toDataURL("image/png")}">Download (PNG)</a>`;
 }
 
 /* ---------------- legal ---------------- */
 function pageTerms() {
   return `<section class="section legal"><div class="legal-card">
     <h1>Terms of Service</h1>
-    <p class="updated">Last updated: 26 September 2026</p>
+    <p class="updated">Last updated: 13 December 2026</p>
     <h2>1. What this is</h2>
-    <p>Igbo Mastery is an online course that teaches the Igbo language. When you create an account, you agree to these terms. If you do not agree, please do not use the site.</p>
-    <h2>2. Your account</h2>
-    <p>You are responsible for keeping your password private and for what happens under your account. Please tell us straight away if you think someone else has used your account.</p>
-    <h2>3. The free course</h2>
-    <p>The Igbo Foundation course is free to use. It teaches the tones, the alphabet, the dotted letters and your first words. We may improve or add to it over time.</p>
-    <h2>4. Free for everyone</h2>
+    <p>Igbo Mastery is an online course that teaches the Igbo language. By using it you agree to these terms.</p>
+    <h2>2. No account needed</h2>
+    <p>You don't need an account. Your progress and flashcard schedule are saved in your own browser, so clearing your browser data or changing devices starts you again.</p>
+    <h2>3. Free for everyone</h2>
     <p>Every part of the course (the Foundation, Survival Igbo and the Fluency Kit) is free. We do not take payments or collect card details.</p>
-    <h2>5. Using the content fairly</h2>
-    <p>The lessons, quizzes, flashcards, dialogues, proverbs and certificate are for your personal learning. Please do not copy and resell them. Sharing what you learn — and encouraging others to learn Igbo — is always welcome.</p>
-    <h2>6. The certificate</h2>
-    <p>The certificate is issued when you complete every lesson and pass every quiz in the Igbo Fluency Kit. It records your achievement in this course. It is not a school, university or government qualification.</p>
-    <h2>7. Changes</h2>
-    <p>We may update these terms as the service grows. If we make an important change, we will post the new version here with a new date.</p>
-    <h2>8. Contact</h2>
+    <h2>4. Using the content fairly</h2>
+    <p>The lessons, quizzes, flashcards, dialogues and proverbs are for your personal learning. Please do not copy and resell them. Sharing what you learn, and encouraging others to learn Igbo, is always welcome.</p>
+    <h2>5. The certificate</h2>
+    <p>The certificate is made on your device when you finish every lesson and pass every quiz. It records that you completed this course and has no verification code. It is not a school, university or government qualification.</p>
+    <h2>6. Changes</h2>
+    <p>We may update these terms as the course grows. If we make an important change, we will post the new version here with a new date.</p>
+    <h2>7. Contact</h2>
     <p>Questions about these terms? Email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>.</p>
   </div></section>`;
 }
@@ -630,97 +356,61 @@ function pageTerms() {
 function pagePrivacy() {
   return `<section class="section legal"><div class="legal-card">
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: 26 September 2026</p>
+    <p class="updated">Last updated: 13 December 2026</p>
     <h2>What we collect</h2>
-    <ul>
-      <li><strong>Your account details:</strong> the name and email address you give us when you sign up.</li>
-      <li><strong>Your learning progress:</strong> which lessons and quizzes you have completed, and your flashcard review history.</li>
-    </ul>
-    <h2>Why we collect it</h2>
-    <ul>
-      <li>To create and protect your account.</li>
-      <li>To save your progress so you can continue where you left off.</li>
-      <li>To keep your account and progress working properly.</li>
-      <li>To send you important emails about your account (for example your certificate).</li>
-    </ul>
-    <h2>What we do not do</h2>
-    <ul>
-      <li>We do not sell your personal information.</li>
-      <li>We do not use your learning data to train AI models.</li>
-      <li>We do not send you marketing emails unless you ask for them.</li>
-    </ul>
+    <p>Nothing about you. There are no accounts. Your progress, flashcard schedule and the name on your certificate stay in your own browser and are never sent to us. When you check a quiz or a writing exercise, your answers are sent to our server to be marked and are not stored.</p>
     <h2>Who else sees your data</h2>
-    <p>We use a small number of trusted services to run the site: an email service (Brevo) to send account emails, and a hosting provider to keep the site online. They only see what they need to do their job.</p>
-    <h2>Cookies</h2>
-    <p>We use your browser's local storage to keep you signed in and to remember your progress. We do not use advertising cookies.</p>
-    <h2>How long we keep it</h2>
-    <p>We keep your account and progress for as long as your account is open. You can ask us to delete your account at any time by emailing us.</p>
-    <h2>Your choices</h2>
-    <p>You can ask us what information we hold about you, correct it, or delete your account. Email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a> and we will take care of it.</p>
+    <p>Our hosting providers see normal web traffic, such as IP addresses. Fonts load from Google Fonts. We do not use advertising trackers and we do not sell information.</p>
+    <h2>Older accounts</h2>
+    <p>If you created an account before accounts were removed, email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a> and we will delete it.</p>
     <h2>Children</h2>
-    <p>The course is designed to be used by families together. Children should use it with a parent or guardian, who manages the account.</p>
+    <p>The course is designed to be used by families together. Children should use it with a parent or guardian.</p>
     <h2>Contact</h2>
-    <p>Any privacy question, big or small: <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>.</p>
+    <p>Any privacy question: <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>.</p>
   </div></section>`;
 }
 
 /* ---------------- data loading ---------------- */
 async function loadContent() {
   const res = await api("/api/content");
+  if (!res.ok || !res.data) throw new Error("content");
   state.content = res.data;
-}
-
-async function refreshProgress() {
-  const res = await api("/api/progress/summary");
-  if (res.ok) state.progress = res.data;
 }
 
 /* ---------------- router ---------------- */
 async function render() {
-  const hash = location.hash || "#/";
+  const hash = location.hash || "#/learn";
   const [path, qs] = hash.slice(1).split("?");
   const parts = path.split("/").filter(Boolean);
   setActiveNav();
   let html = "";
   try {
-    if (!parts.length) html = pageHome();
-    else if (parts[0] === "learn") html = await pageLearn();
+    if (!parts.length || parts[0] === "learn" || parts[0] === "account" || parts[0] === "pricing") html = await pageLearn();
     else if (parts[0] === "lesson") html = await pageLesson(parts[1]);
     else if (parts[0] === "quiz") html = await pageQuiz(parts[1]);
     else if (parts[0] === "flashcards") html = await pageFlashcards();
     else if (parts[0] === "fluency") html = await pageFluency();
     else if (parts[0] === "certificate") html = await pageCertificate();
-    else if (parts[0] === "account") html = pageAccount();
     else if (parts[0] === "terms") html = pageTerms();
     else if (parts[0] === "privacy") html = pagePrivacy();
-    else html = `<section class="section"><div class="alert alert-warn">Page not found. <a href="#/">Go home</a></div></section>`;
+    else html = `<section class="section"><p class="alert alert-warn">Page not found. <a href="#/learn">Go to the lessons</a></p></section>`;
   } catch (e) {
     console.error(e);
-    html = `<section class="section"><div class="alert alert-warn">Something went wrong loading this page. Please <a href="#/">go home</a> and try again.</div></section>`;
+    html = `<section class="section"><p class="alert alert-warn">This page couldn't load. The server may be waking up, which can take up to a minute on the first visit of the day. <a href="#/learn" onclick="render();return false">Try again</a>.</p></section>`;
   }
   $app.innerHTML = html;
   window.scrollTo(0, 0);
-  afterRender(parts, qs);
+  afterRender(parts);
 }
 
-function afterRender(parts, qs) {
-  // mark lesson done
+function afterRender(parts) {
   const md = document.getElementById("mark-done");
-  if (md) md.addEventListener("click", async () => {
-    md.disabled = true;
-    const res = await api("/api/progress/complete", { method: "POST", body: { item_id: md.getAttribute("data-lesson"), item_type: "lesson" } });
-    if (res.ok) {
-      await refreshProgress();
-      toast("Lesson completed. Progress saved.");
-      render();
-    } else {
-      md.disabled = false;
-      toast(res.data && res.data.error ? res.data.error : "Could not save. Please try again.");
-    }
+  if (md) md.addEventListener("click", () => {
+    const id = md.getAttribute("data-lesson");
+    if (!state.progress.completed.includes(id)) state.progress.completed.push(id);
+    saveProgress(); toast("Lesson marked as finished."); render();
   });
-  // quiz options
-  const quizMatch = parts[0] === "quiz";
-  if (quizMatch) {
+  if (parts[0] === "quiz") {
     const quizId = parts[1];
     document.querySelectorAll(".quiz-opt[data-q]").forEach(btn =>
       btn.addEventListener("click", () => {
@@ -731,165 +421,67 @@ function afterRender(parts, qs) {
         document.querySelectorAll(`.quiz-opt[data-q="${q}"]`).forEach(x => x.classList.remove("picked"));
         btn.classList.add("picked");
         const submit = document.getElementById("submit-quiz");
-        const total = document.querySelectorAll(".quiz-q").length;
-        if (submit) submit.disabled = picks.filter(p => p != null).length < total;
+        if (submit) submit.disabled = picks.filter(p => p != null).length < document.querySelectorAll(".quiz-q").length;
       }));
     const submit = document.getElementById("submit-quiz");
     if (submit) submit.addEventListener("click", () => submitQuiz(quizId));
     const retake = document.getElementById("retake");
-    if (retake) retake.addEventListener("click", () => {
-      delete state.quizPicks[quizId];
-      delete state.quizResults[quizId];
-      render();
-    });
+    if (retake) retake.addEventListener("click", () => { delete state.quizPicks[quizId]; delete state.quizResults[quizId]; render(); });
   }
-  // flashcards
   if (parts[0] === "flashcards") renderFlashcard();
-  // keyboard for flashcards
   document.onkeydown = (e) => {
-    if (parts[0] !== "flashcards") return;
-    if (e.code === "Space") {
-      e.preventDefault();
-      if (!state.fcFlipped) { state.fcFlipped = true; renderFlashcard(); }
-    } else if (e.key === "1" && state.fcFlipped) {
-      const card = state.fcQueue[state.fcIndex];
-      if (card) reviewCard(card.id, true);
-    } else if (e.key === "2" && state.fcFlipped) {
-      const card = state.fcQueue[state.fcIndex];
-      if (card) reviewCard(card.id, false);
-    }
+    if (parts[0] !== "flashcards" || e.target.closest("input,textarea")) return;
+    const card = state.fcQueue[state.fcIndex];
+    if (e.code === "Space") { e.preventDefault(); if (!state.fcFlipped) { state.fcFlipped = true; renderFlashcard(); } }
+    else if (e.key === "1" && state.fcFlipped && card) reviewCard(card.id, true);
+    else if (e.key === "2" && state.fcFlipped && card) reviewCard(card.id, false);
   };
-  // fluency tabs
   if (parts[0] === "fluency") {
-    document.querySelectorAll(".tabs button").forEach(b =>
-      b.addEventListener("click", () => { state.fluencyTab = b.getAttribute("data-tab"); render(); }));
-    // letter pad
+    document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { state.fluencyTab = b.getAttribute("data-tab"); render(); }));
     document.querySelectorAll(".letter-pad button").forEach(b =>
       b.addEventListener("click", () => {
-        const input = b.closest(".wp-item").querySelector(".wp-input");
-        const ch = b.getAttribute("data-ch");
+        const input = b.closest(".wp-item").querySelector(".wp-input"), ch = b.getAttribute("data-ch");
         const pos = input.selectionStart || input.value.length;
         input.value = input.value.slice(0, pos) + ch + input.value.slice(pos);
-        input.focus();
-        input.selectionStart = input.selectionEnd = pos + ch.length;
+        input.focus(); input.selectionStart = input.selectionEnd = pos + ch.length;
       }));
-    // check / hint buttons
     document.querySelectorAll(".wp-item").forEach(item => {
-      const id = item.getAttribute("data-wp");
-      const input = item.querySelector(".wp-input");
-      const result = item.querySelector(".wp-result");
-      const hint = item.querySelector(".wp-hint");
+      const id = item.getAttribute("data-wp"), input = item.querySelector(".wp-input"), result = item.querySelector(".wp-result"), hint = item.querySelector(".wp-hint");
       item.querySelector(".wp-check").addEventListener("click", async () => {
         if (!input.value.trim()) { input.focus(); return; }
         const res = await api("/api/writing-practice/check", { method: "POST", body: { id, answer: input.value } });
         const d = res.data || {};
         result.hidden = false;
-        if (d.correct && d.dotted) { result.className = "wp-result ok"; result.textContent = "Correct! Ọ dị mma."; }
-        else if (d.correct && !d.dotted) { result.className = "wp-result ok"; result.textContent = d.note || "Correct — remember the dotted letter."; }
-        else { result.className = "wp-result bad"; result.textContent = "Not quite. The answer is: " + (d.answer || "—"); }
+        if (d.correct && d.dotted) { result.className = "wp-result ok"; result.textContent = "Correct. Ọ dị mma."; }
+        else if (d.correct) { result.className = "wp-result ok"; result.textContent = d.note || "Right word. Remember the dotted letter."; }
+        else { result.className = "wp-result bad"; result.textContent = "Not quite. The answer is " + (d.answer || "unavailable") + "."; }
       });
       item.querySelector(".wp-hint-btn").addEventListener("click", () => { hint.hidden = !hint.hidden; });
     });
   }
-  // auth form
-  const form = document.getElementById("auth-form");
-  if (form) {
-    const errEl = document.getElementById("auth-error");
-    const isReg = !!document.getElementById("f-name");
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      errEl.hidden = true;
-      const email = document.getElementById("f-email").value.trim();
-      const password = document.getElementById("f-pass").value;
-      const name = isReg ? document.getElementById("f-name").value.trim() : undefined;
-      const res = await api(isReg ? "/api/auth/register" : "/api/auth/login",
-        { method: "POST", body: isReg ? { email, password, name } : { email, password } });
-      if (res.ok) {
-        saveSession(res.data.token, res.data.user);
-        await refreshProgress();
-        toast(isReg ? "Welcome to Igbo Mastery! Your free foundation is ready." : "Welcome back!");
-        location.hash = "#/learn";
-        render();
-      } else {
-        errEl.textContent = (res.data && res.data.error) || "Something went wrong. Please try again.";
-        errEl.hidden = false;
-      }
-    });
-  }
-  // account extras
-  const lo = document.getElementById("logout-btn2");
-  if (lo) lo.addEventListener("click", logout);
-  // certificate download (authenticated fetch -> blob)
-  const cd = document.getElementById("cert-download");
-  if (cd) cd.addEventListener("click", async () => {
-    cd.disabled = true; cd.textContent = "Preparing…";
-    try {
-      const res = await fetch(API_BASE + "/api/certificate/pdf", {
-        headers: { "Authorization": "Bearer " + token() },
-      });
-      if (!res.ok) { toast("The certificate could not be downloaded. Please try again."); return; }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "igbo-mastery-certificate.pdf";
-      document.body.appendChild(a); a.click(); a.remove();
-      URL.revokeObjectURL(url);
-      toast("Certificate downloaded.");
-    } catch (e) {
-      toast("The certificate could not be downloaded. Please try again.");
-    } finally {
-      cd.disabled = false; cd.textContent = "Download certificate (PDF)";
-    }
+  const cm = document.getElementById("cert-make");
+  if (cm) cm.addEventListener("click", () => {
+    const name = document.getElementById("cert-name").value.trim();
+    if (name.length < 2) { toast("Please type your full name."); return; }
+    localStorage.setItem(CERT_KEY, JSON.stringify({ name, at: Date.now() }));
+    drawCertificate(name);
   });
-  // mobile nav
   const toggle = document.getElementById("nav-toggle");
-  if (toggle) toggle.addEventListener("click", () => document.getElementById("main-nav").classList.toggle("open"));
+  if (toggle) toggle.onclick = () => document.getElementById("main-nav").classList.toggle("open");
 }
 
 async function submitQuiz(quizId) {
-  const picks = state.quizPicks[quizId] || [];
-  const res = await api("/api/quiz/submit", { method: "POST", body: { quiz_id: quizId, answers: picks } });
+  const res = await api("/api/quiz/submit", { method: "POST", body: { quiz_id: quizId, answers: state.quizPicks[quizId] || [] } });
   const d = res.data || {};
-  if (res.ok) {
-    state.quizResults[quizId] = d;
-    await refreshProgress();
-    render();
-    toast(d.passed ? `Passed — ${d.score}/${d.total}. Ọ dị mma!` : `${d.score}/${d.total} — review the lesson and try again.`);
-  } else {
-    toast(d.error || "Could not submit. Please try again.");
-  }
+  if (!res.ok) { toast(d.error || "Could not mark the quiz. Please try again."); return; }
+  state.quizResults[quizId] = d;
+  const prev = state.progress.quizzes[quizId];
+  if (!prev || d.score > prev.score) { state.progress.quizzes[quizId] = { score: d.score, total: d.total }; saveProgress(); }
+  render();
+  toast(d.passed ? `Passed with ${d.score} of ${d.total}. Ọ dị mma.` : `${d.score} of ${d.total}. Review the lesson and try again.`);
 }
 
 /* ---------------- boot ---------------- */
 document.getElementById("year").textContent = new Date().getFullYear();
-try {
-  const savedUser = localStorage.getItem(USER_KEY);
-  if (savedUser && token()) {
-    state.user = JSON.parse(savedUser);
-    // confirm with the server (also reconciles any pending payment)
-    api("/api/auth/me").then(res => {
-      if (res.ok) {
-        const before = state.user && state.user.tier;
-        state.user = res.data.user;
-        localStorage.setItem(USER_KEY, JSON.stringify(state.user));
-        if (before && before !== "free" && state.user.tier !== before) {
-          toast("Your access has been updated.");
-        }
-      } else {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
-        state.user = null;
-      }
-      renderHeaderActions();
-      render();
-    });
-  } else {
-    renderHeaderActions();
-    render();
-  }
-} catch (e) {
-  renderHeaderActions();
-  render();
-}
+render();
 window.addEventListener("hashchange", render);

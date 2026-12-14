@@ -1099,9 +1099,13 @@ def reconcile_user(user_id):
 @app.after_request
 def add_cors(resp):
     origin = request.headers.get("Origin", "")
-    allowed = FRONTEND_ORIGIN
-    if allowed == "*" or (origin and origin == allowed):
-        resp.headers["Access-Control-Allow-Origin"] = allowed if allowed != "*" else origin or "*"
+    # FRONTEND_ORIGIN may list several origins, comma-separated; the GitHub Pages mirror is always allowed.
+    allowed = {o.strip() for o in FRONTEND_ORIGIN.split(",") if o.strip()} | {"https://damilare2214.github.io"}
+    if "*" in allowed:
+        resp.headers["Access-Control-Allow-Origin"] = origin or "*"
+    elif origin in allowed:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Vary"] = "Origin"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     resp.headers["X-Content-Type-Options"] = "nosniff"

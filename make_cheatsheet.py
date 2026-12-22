@@ -21,6 +21,8 @@ INK = (0.11, 0.17, 0.15)
 MUTED = (0.36, 0.42, 0.40)
 
 W, H = A4  # 595 x 842
+SITE = "damilare2214.github.io/language-mastery"
+HANDLE = "@languagemasteryng"
 
 def make_pdf(path):
     c = canvas.Canvas(path, pagesize=A4)
@@ -32,9 +34,6 @@ def make_pdf(path):
     c.drawString(40, H - 42, "IGBO MASTERY")
     c.setFont("DVR", 11.5)
     c.drawString(40, H - 62, "Igbo Starter Cheat Sheet  ·  tones · alphabet · first words")
-    c.setFillColorRGB(*GOLD)
-    c.setFont("DVB", 12)
-    c.drawRightString(W - 40, H - 52, "igbomastery.com")
 
     colL, colR = 40, 320
     y = H - 118
@@ -83,8 +82,8 @@ def make_pdf(path):
     c.setFillColorRGB(*INK); c.setFont("DVB", 12)
     c.drawString(colL + 4, y, "Vowels:  a  e  i  ị  o  ọ  u  ụ")
     y -= 20
-    c.setFont("DVB", 11)
-    c.drawString(colL + 4, y, "Digraphs:  ch  gb  gh  gw  kp  kw  nw  ny  sh")
+    c.setFont("DVB", 10.5)
+    c.drawString(colL + 4, y, "Digraphs: ch gb gh gw kp kw nw ny sh")
     y -= 20
     c.setFont("DVR", 9)
     c.setFillColorRGB(*MUTED)
@@ -92,7 +91,7 @@ def make_pdf(path):
     y -= 30
 
     # ---- dotted letters ----
-    y = section(colL, y, "THE DOTTED LETTERS — not decoration")
+    y = section(colL, y, "THE DOTTED LETTERS")
     dotted = [("ị", "tight “ih”"), ("ọ", "“aw” of saw"), ("ụ", "“oo” of book"), ("ṅ", "starting “ng”")]
     for letter, guide in dotted:
         c.setFillColorRGB(*GOLD); c.setFont("DVB", 17)
@@ -114,6 +113,15 @@ def make_pdf(path):
         ("Ka ọ dị.", "Goodbye."),
     ])
 
+    # ---- daily life ----
+    y -= 12
+    y = section(colL, y, "DAILY LIFE")
+    rows(colL, y, [
+        ("ụlọ", "house"), ("ụlọ akwụkwọ", "school"),
+        ("Ebee ka ị na-aga?", "Where are you going?"),
+        ("Ana m aga ahịa.", "I'm going to market."),
+    ], gap=16)
+
     # ---- right column: numbers ----
     y2 = H - 118
     y2 = section(colR, y2, "NUMBERS & MONEY")
@@ -127,7 +135,7 @@ def make_pdf(path):
         for ig, en in pair:
             c.setFont("DVB", 10.5); c.drawString(x, y2, ig)
             c.setFont("DVR", 10); c.setFillColorRGB(*MUTED)
-            c.drawString(x + 92, y2, "— " + en)
+            c.drawString(x + 78, y2, "— " + en)
             c.setFillColorRGB(*INK)
             x += 118
         y2 -= 18
@@ -140,7 +148,7 @@ def make_pdf(path):
     y2 = rows(colR, y2, [
         ("nne", "mother"), ("nna", "father"), ("nwa", "child"),
         ("nwanne", "sibling"), ("nwoke", "man"), ("nwaanyị", "woman"),
-        ("ụmụ", "children"), ("umunna", "kinsfolk"),
+        ("ụmụ", "children"), ("ụmụnna", "kinsfolk"),
     ])
     y2 -= 12
 
@@ -156,8 +164,7 @@ def make_pdf(path):
     y2 = section(colR, y2, "PROVERBS (ILU)")
     prov = [("Gidi gidi bụ ugwu eze.", "Unity is strength."),
             ("Oge adịghị eche mmadụ.", "Time and tide wait for nobody."),
-            ("Onye ajụjụ", "The person who asks questions"),
-            ("anaghị efu ụzọ.", "does not lose the way.")]
+            ("Onye ajụjụ anaghị efu ụzọ.", "Whoever asks questions does not lose the way.")]
     c.setFillColorRGB(*INK)
     for ig, en in prov:
         c.setFont("DVB", 9.8); c.drawString(colR + 4, y2, ig)
@@ -167,25 +174,18 @@ def make_pdf(path):
         y2 -= 25
     y2 -= 4
 
-    # ---- daily life ----
-    y2 = section(colR, y2, "DAILY LIFE")
-    y2 = rows(colR, y2, [
-        ("ụlọ", "house"), ("ụlọ akwụkwọ", "school"),
-        ("Ebee ka ị na-aga?", "Where are you going?"),
-        ("Ana m aga ahịa.", "I am going to the market."),
-    ], gap=16)
-
     # footer
     c.setFillColorRGB(*GREEN)
     c.rect(0, 0, W, 46, stroke=0, fill=1)
     c.setFillColorRGB(1, 1, 1)
     c.setFont("DVB", 11)
-    c.drawString(40, 26, "igbomastery.com")
+    c.drawString(40, 26, SITE)
+    c.linkURL("https://" + SITE + "/", (40, 22, 360, 38))
     c.setFont("DVR", 9.5)
     c.drawString(40, 12, "Free foundation course: tones · alphabet · dotted letters · first words")
     c.setFillColorRGB(*GOLD)
     c.setFont("DVB", 11)
-    c.drawRightString(W - 40, 19, "@igbo.mastery")
+    c.drawRightString(W - 40, 19, HANDLE)
     c.showPage()
     c.save()
     print("PDF written:", path)
@@ -216,7 +216,7 @@ def make_png(path):
 
     y = 225
     y = sect(y, "THE TONES — pitch is meaning")
-    d.text((60, y), "ákwá = cry · àkwá = egg · ákwà = cloth · àkwà = bed", font=fB(34), fill=(28, 43, 38))
+    d.text((60, y), "ákwá = cry · àkwá = egg · ákwà = cloth · àkwà = bed", font=fB(31), fill=(28, 43, 38))
     y += 52
     d.text((60, y), "eze = king or teeth — tone decides", font=fR(28), fill=(91, 107, 102))
     y += 66
@@ -242,22 +242,22 @@ def make_png(path):
     y = kv(y, [("otu abụọ atọ anọ ise", "1 2 3 4 5"), ("isii asaa asatọ itoolu iri", "6 7 8 9 10"),
                ("nne · nna · nwanne · ụmụ", "mother father sibling children"),
                ("nri · ofe · ji · mmiri", "food soup yam water"),
-               ("ahịa · ego · Ego ole?", "market money how much?")], size=30, gap=50, keyw=560)
+               ("ahịa · ego · Ego ole?", "market money how much?")], size=30, gap=50, keyw=540)
     y += 20
 
     y = sect(y, "PROVERBS (ILU)")
     d.text((60, y), "Gidi gidi bụ ugwu eze.", font=fB(34), fill=(11, 110, 79))
-    d.text((640, y), "Unity is strength.", font=fR(30), fill=(91, 107, 102))
+    d.text((628, y), "Unity is strength.", font=fR(30), fill=(91, 107, 102))
     y += 52
     d.text((60, y), "Ilu bụ mmanụ e ji eri okwu.", font=fB(34), fill=(11, 110, 79))
-    d.text((640, y), "Proverbs are the palm oil", font=fR(28), fill=(91, 107, 102))
+    d.text((628, y), "Proverbs are the palm oil", font=fR(28), fill=(91, 107, 102))
     y += 44
-    d.text((640, y), "with which words are eaten.", font=fR(28), fill=(91, 107, 102))
+    d.text((628, y), "with which words are eaten.", font=fR(28), fill=(91, 107, 102))
     y += 70
 
     d.rectangle([0, Hp - 130, Wp, Hp], fill=(11, 110, 79))
-    d.text((50, Hp - 108), "igbomastery.com", font=fB(44), fill=(255, 255, 255))
-    d.text((50, Hp - 58), "Free foundation course — @igbo.mastery", font=fR(30), fill=(223, 240, 232))
+    d.text((50, Hp - 108), SITE, font=fB(36), fill=(255, 255, 255))
+    d.text((50, Hp - 58), "Free Igbo lessons — " + HANDLE, font=fR(30), fill=(223, 240, 232))
     im.save(path)
     print("PNG written:", path)
 

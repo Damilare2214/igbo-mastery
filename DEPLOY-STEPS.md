@@ -128,7 +128,7 @@ Follow these in order. Each step is one action. Nothing here needs code.
 |---|---|
 | Site shows "API error" or nothing loads | Check `API_BASE` in app.js matches your Render address exactly |
 | "Payments are not switched on yet" | Your Paystack keys are missing in Render environment variables |
-| Payment succeeded but content is locked | Sign out, sign back in (this re-checks payments). Still stuck? Email hello@igbomastery.com with the reference |
+| Payment succeeded but content is locked | Sign out, sign back in (this re-checks payments). Still stuck? Email languageemasteryy@gmail.com with the reference |
 | No welcome email | Check Brevo API key and that your sender email is confirmed in Brevo |
 | Render says "service unavailable" | Free services sleep after inactivity — open the site once and wait 30 seconds |
 

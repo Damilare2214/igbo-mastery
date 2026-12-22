@@ -349,7 +349,7 @@ function pageTerms() {
     <h2>6. Changes</h2>
     <p>We may update these terms as the course grows. If we make an important change, we will post the new version here with a new date.</p>
     <h2>7. Contact</h2>
-    <p>Questions about these terms? Email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>.</p>
+    <p>Questions about these terms? Email <a href="mailto:languageemasteryy@gmail.com">languageemasteryy@gmail.com</a>.</p>
   </div></section>`;
 }
 
@@ -362,11 +362,11 @@ function pagePrivacy() {
     <h2>Who else sees your data</h2>
     <p>Our hosting providers see normal web traffic, such as IP addresses. Fonts load from Google Fonts. We do not use advertising trackers and we do not sell information.</p>
     <h2>Older accounts</h2>
-    <p>If you created an account before accounts were removed, email <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a> and we will delete it.</p>
+    <p>If you created an account before accounts were removed, email <a href="mailto:languageemasteryy@gmail.com">languageemasteryy@gmail.com</a> and we will delete it.</p>
     <h2>Children</h2>
     <p>The course is designed to be used by families together. Children should use it with a parent or guardian.</p>
     <h2>Contact</h2>
-    <p>Any privacy question: <a href="mailto:hello@igbomastery.com">hello@igbomastery.com</a>.</p>
+    <p>Any privacy question: <a href="mailto:languageemasteryy@gmail.com">languageemasteryy@gmail.com</a>.</p>
   </div></section>`;
 }
 

@@ -188,7 +188,7 @@ Caption to post with it: "In Igbo, your pitch is part of the word. Same letters,
 | 3–6s | ahịa — market |
 | 7–10s | "Ego ole? — How much?" |
 | 10–13s | "Ọ dị ọnụ — it's expensive" |
-| 14–17s | "A ga-ewere ya — I'll take it" |
+| 14–17s | "A ga m ewere ya — I'll take it" |
 | 18–21s | "Daalụ — thank you" |
 | 22–24s | "Link in bio" |
 

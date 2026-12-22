@@ -54,7 +54,7 @@ Never send to more than 2–3 groups on the same day.
 
 **8. The market-day message (timely, relatable)**
 > Market day phrases in Igbo: **ahịa** (market), **Ego ole?** (how much?),
-> **Ọ dị ọnụ** (it's expensive!), **A ga-ewere ya** (I'll take it).
+> **Ọ dị ọnụ** (it's expensive!), **A ga m ewere ya** (I'll take it).
 > Next time you're at the ahịa, try one. The full list is in the course: [link]
 
 **9. The New Yam Festival / cultural moment message**

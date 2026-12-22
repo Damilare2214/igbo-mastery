@@ -171,7 +171,7 @@ VIDEOS = [
     ("ahịa — market", 3.4, 5.8, 104),
     ("Ego ole? — How much?", 6.6, 9.6, 84),
     ("Ọ dị ọnụ — it's expensive", 10.4, 13.4, 80),
-    ("A ga-ewere ya — I'll take it", 14.2, 17.2, 76),
+    ("A ga m ewere ya — I'll take it", 14.2, 17.2, 76),
     ("Daalụ — thank you", 18.0, 20.6, 96),
     ("Link in bio", 21.4, 24.4, 56),
   ]},

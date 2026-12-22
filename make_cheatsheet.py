@@ -7,10 +7,10 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
-BASE = "/home/user/igbo-mastery"
+BASE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE, "marketing")
-FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FONT_R = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONT_B = os.path.join(BASE, "assets", "DejaVuSans-Bold.ttf")
+FONT_R = os.path.join(BASE, "assets", "DejaVuSans.ttf")
 
 pdfmetrics.registerFont(TTFont("DVB", FONT_B))
 pdfmetrics.registerFont(TTFont("DVR", FONT_R))
@@ -156,7 +156,7 @@ def make_pdf(path):
     y2 = section(colR, y2, "PROVERBS (ILU)")
     prov = [("Gidi gidi bụ ugwu eze.", "Unity is strength."),
             ("Oge adịghị eche mmadụ.", "Time and tide wait for nobody."),
-            ("Onye ajụghị ase,", "The person who asks questions"),
+            ("Onye ajụjụ", "The person who asks questions"),
             ("anaghị efu ụzọ.", "does not lose the way.")]
     c.setFillColorRGB(*INK)
     for ig, en in prov:
